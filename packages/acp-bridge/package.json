@@ -1,0 +1,10 @@
+{
+  "name": "@dcode/acp-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent Client Protocol bridging between DCode and external agents (scaffold)",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

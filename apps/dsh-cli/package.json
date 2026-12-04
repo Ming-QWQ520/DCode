@@ -1,0 +1,16 @@
+{
+  "name": "@dcode/dsh-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Native command-line entry for DCode",
+  "bin": {
+    "dcode": "./bin/dcode.mjs"
+  },
+  "scripts": {
+    "start": "node ./bin/dcode.mjs"
+  },
+  "dependencies": {
+    "dcode-desktop": "workspace:*"
+  }
+}

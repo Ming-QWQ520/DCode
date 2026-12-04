@@ -1,0 +1,4 @@
+# Bilingual-pair consistency record. Both languages carry equal authority.
+# Update both files and record their normalized Git blob hashes after editing either side.
+compatibility-layer.md: dcbea05ee07b4d4dc0eba0a5fbb1d4a3c3a823da
+compatibility-layer.zh.md: ab4e6b3b86ac5bc38a23d9e9e9ae742bff4a5400

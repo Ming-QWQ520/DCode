@@ -1,0 +1,553 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  # Pull requests and pushes package the arm64 macOS app; the universal macOS smoke runs nightly.
+  # 19:23 UTC is 03:23 in Beijing.
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+    inputs:
+      mac_universal:
+        description: Package the universal macOS app (both CPUs and their merge) instead of arm64 only
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # The event keeps a push to master and the nightly universal smoke from cancelling each other.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  DSH_TELEMETRY_DISABLED: '1'
+  # Yarn enables hardened mode on every public pull request and re-resolves the whole lockfile.
+  # Same-repository branches already have write access, so only fork pull requests keep it.
+  YARN_ENABLE_HARDENED_MODE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'true' || 'false' }}
+  # What the packaging cache holds depends on the product version the prepared runtime records and
+  # on the Electron, electron-builder and pnpm releases it downloads or embeds, not on the lockfile.
+  PACKAGING_CACHE_INPUTS: >-
+    const m = require('./apps/desktop/package.json');
+    [m.version, 'electron' + m.devDependencies.electron, 'builder' + m.devDependencies['electron-builder'], 'pnpm' + m.dependencies.pnpm].join('-')
+
+# Pull requests only restore caches; pushes, manual runs and the nightly schedule save them. Pull
+# requests therefore never upload duplicates of master's entries or evict them from the cache budget.
+jobs:
+  # Keep required checks conclusive for documentation-only changes. Workflow
+  # path filters can leave required checks pending, so classify inside the run.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      product: ${{ steps.scope.outputs.product }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.14.0
+      - name: Classify changed paths
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          node --test scripts/bilingual-docs.test.mjs
+          node scripts/verify-bilingual-docs.mjs
+          node --test scripts/market-dependency-direction.test.mjs
+          node scripts/verify-market-dependency-direction.mjs
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            product=true
+          else
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            git diff --check "$BASE_SHA" "$HEAD_SHA"
+            product="$(git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" | node scripts/classify-ci-changes.mjs)"
+          fi
+          echo "product=$product" >> "$GITHUB_OUTPUT"
+
+  # Product gate: a documentation-only change already passed diff validation in `changes`.
+  # The nightly schedule runs only the universal macOS smoke.
+  check:
+    needs: changes
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Documentation-only gate
+        if: needs.changes.outputs.product == 'false'
+        run: echo "Documentation-only change; product build and tests are not required."
+      - uses: actions/checkout@v6
+        if: needs.changes.outputs.product == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        if: needs.changes.outputs.product == 'true'
+        with:
+          node-version: 24.14.0
+      - if: needs.changes.outputs.product == 'true'
+        run: corepack enable
+      - name: Resolve Yarn cache folder
+        if: needs.changes.outputs.product == 'true'
+        id: yarn-cache-dir
+        run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
+      - name: Restore Yarn cache
+        if: needs.changes.outputs.product == 'true'
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: yarn-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            yarn-${{ runner.os }}-${{ runner.arch }}-
+      - if: needs.changes.outputs.product == 'true'
+        run: yarn install --immutable
+      - name: Save Yarn cache
+        if: needs.changes.outputs.product == 'true' && github.event_name != 'pull_request' && steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
+      # The login-shell specs read real zsh, bash and fish startup files with each shell the runner has;
+      # the image has only bash.
+      - name: Install zsh and fish for the login-shell specs
+        if: needs.changes.outputs.product == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends zsh fish
+      - if: needs.changes.outputs.product == 'true'
+        run: yarn check
+      # The Electron binary installs lazily on first use, and four parallel shell smokes would race that
+      # download and then spawn a half-written executable (ETXTBSY). Install it once, serially.
+      - name: Install the Electron runtime for the shell smokes
+        if: needs.changes.outputs.product == 'true'
+        run: node apps/desktop/node_modules/electron/install.js
+      - name: Resolve Playwright version
+        if: needs.changes.outputs.product == 'true'
+        id: playwright-version
+        run: echo "version=$(node -p "require('./apps/desktop/package.json').devDependencies.playwright")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        if: needs.changes.outputs.product == 'true'
+        id: playwright-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}
+      - name: Install Chromium for Next window regression
+        if: needs.changes.outputs.product == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        run: yarn workspace dcode-desktop exec playwright install chromium
+      - name: Save Playwright browsers
+        if: needs.changes.outputs.product == 'true' && github.event_name != 'pull_request' && steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+      - name: Verify window controls, onboarding, protocol, and sidebar Browser in parallel
+        if: needs.changes.outputs.product == 'true'
+        run: |
+          node scripts/run-parallel.mjs             "yarn workspace dcode-desktop verify:window-controls"             "yarn workspace dcode-desktop verify:onboarding"             "xvfb-run --auto-servernum yarn workspace dcode-desktop verify:protocol --no-sandbox"             "xvfb-run --auto-servernum yarn workspace dcode-desktop verify:sidebar-browser --no-sandbox"
+
+  # Windows on a real runner: the upstream toolchain smoke, then the unsigned NSIS build, its directory
+  # installer smoke, and the portable build.
+  # The package gate runs once; both artifacts reuse its build output.
+  desktop-windows:
+    needs: changes
+    if: needs.changes.outputs.product == 'true' && github.event_name != 'schedule'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.14.0
+      - run: corepack enable
+      - name: Resolve Yarn cache folder
+        id: yarn-cache-dir
+        run: echo "dir=$(yarn config get cacheFolder)" >> "$env:GITHUB_OUTPUT"
+      - name: Restore Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: yarn-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            yarn-${{ runner.os }}-${{ runner.arch }}-
+      - name: Resolve packaging cache inputs
+        id: packaging-inputs
+        shell: bash
+        run: echo "versions=$(node -p "$PACKAGING_CACHE_INPUTS")" >> "$GITHUB_OUTPUT"
+      - name: Restore primary runtime and Electron Builder downloads
+        id: packaging-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            apps/desktop/.desktop-build/downloads
+            apps/desktop/.desktop-build/runtime
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-${{ steps.packaging-inputs.outputs.versions }}-${{ hashFiles('vendor/deepseek-harness/scripts/primary-runtime/lock.json') }}
+          restore-keys: |
+            packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-
+      - name: Install the packaging workspaces
+        run: yarn workspaces focus dcode-desktop dcode-community-market @dcode/shared
+      - name: Save Yarn cache
+        if: github.event_name != 'pull_request' && steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
+      # Unit suites run on Linux; the Desktop specs that only run on Windows run here.
+      - name: Run the Windows-only Desktop specs
+        run: node scripts/test-platform-specs.mjs
+      # Typecheck is platform-neutral and already gated by `check`.
+      - run: yarn workspace dcode-desktop check:win-package:platform
+      - name: Build Windows installer
+        env:
+          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
+          # CI artifacts are never published; skipping compression saves minutes.
+          DSH_WINDOWS_PACKAGE_COMPRESSION: store
+          # The packaging phase journal; the step after the build adds its durations to the job summary.
+          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+        run: yarn workspace dcode-desktop dist:win
+      # The installer's staged directory replacement against private directories: updates, held files,
+      # rollback, a location this account may not write to, and a payload missing an application file.
+      # It takes well under a minute; a Setup or PowerShell call that never returns fails here, not at the job limit.
+      - name: Smoke the Windows directory installer
+        timeout-minutes: 10
+        run: yarn workspace dcode-desktop verify:installer-directories
+      - name: Build Windows portable archive
+        env:
+          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DSH_WINDOWS_PACKAGE_COMPRESSION: store
+          DSH_WINDOWS_REUSE_UNPACKED: '1'
+          # The packaging phase journal; the step after the build adds its durations to the job summary.
+          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+        run: yarn workspace dcode-desktop dist:win-portable
+      - name: Summarize packaging phases
+        if: ${{ !cancelled() }}
+        run: node scripts/summarize-packaging-run.mjs "${{ runner.temp }}" "Windows packaging phases"
+      # The release job publishes these. The NSIS target writes the Setup executable and the portable
+      # target writes its archive, so both installers are collected; the unpacked directory stays behind.
+      - name: Upload the Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: dcode-windows
+          path: |
+            apps/desktop/dist/*.exe
+            apps/desktop/dist/*.zip
+          if-no-files-found: error
+      - name: Save primary runtime and Electron Builder downloads
+        if: github.event_name != 'pull_request' && steps.packaging-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            apps/desktop/.desktop-build/downloads
+            apps/desktop/.desktop-build/runtime
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
+
+  # Linux x64 distribution artifacts built on a stock ubuntu runner, mirroring the Windows packaging
+  # job: the unsigned AppImage, plus the Debian package outside pull requests.
+  desktop-linux:
+    needs: changes
+    if: needs.changes.outputs.product == 'true' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.14.0
+      - run: corepack enable
+      - name: Resolve Yarn cache folder
+        id: yarn-cache-dir
+        run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
+      - name: Restore Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: yarn-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            yarn-${{ runner.os }}-${{ runner.arch }}-
+      - name: Resolve packaging cache inputs
+        id: packaging-inputs
+        run: echo "versions=$(node -p "$PACKAGING_CACHE_INPUTS")" >> "$GITHUB_OUTPUT"
+      - name: Restore primary runtime and Electron Builder downloads
+        id: packaging-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            apps/desktop/.desktop-build/downloads
+            apps/desktop/.desktop-build/runtime
+            ~/.cache/electron
+            ~/.cache/electron-builder
+            ~/.cache/node-gyp
+          key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-${{ steps.packaging-inputs.outputs.versions }}-${{ hashFiles('vendor/deepseek-harness/scripts/primary-runtime/lock.json') }}
+          restore-keys: |
+            packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-
+      - name: Install the packaging workspaces
+        run: yarn workspaces focus dcode-desktop dcode-community-market @dcode/shared
+      # The check job saves the complete Yarn cache this job restores, so this job does not save a subset.
+      - run: yarn workspace dcode-desktop check:linux-package:platform
+      - name: Build Linux artifacts
+        env:
+          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DSH_LINUX_PACKAGE_COMPRESSION: store
+          # The Debian package takes about 100 s and its check reads only the archive header, so pull
+          # requests build the AppImage alone. Pushes to master and manual runs build both.
+          DSH_LINUX_PACKAGE_TARGETS: ${{ github.event_name == 'pull_request' && 'AppImage' || 'AppImage,deb' }}
+          # The packaging phase journal; the step after the build adds its durations to the job summary.
+          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+        run: yarn workspace dcode-desktop dist:linux
+      - name: Summarize packaging phases
+        if: ${{ !cancelled() }}
+        run: node scripts/summarize-packaging-run.mjs "${{ runner.temp }}" "Linux packaging phases"
+      # The release job publishes the AppImage and the Debian package; the unpacked directory stays behind.
+      - name: Upload the Linux installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: dcode-linux
+          path: |
+            apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.deb
+          if-no-files-found: error
+      - name: Save primary runtime and Electron Builder downloads
+        if: github.event_name != 'pull_request' && steps.packaging-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            apps/desktop/.desktop-build/downloads
+            apps/desktop/.desktop-build/runtime
+            ~/.cache/electron
+            ~/.cache/electron-builder
+            ~/.cache/node-gyp
+          key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
+
+  # Unsigned macOS packaging smoke on a real macOS runner; the signed release is built manually on a
+  # credentialed machine and no signing secrets ever reach this job. Pull requests and pushes package
+  # the runner's native arm64 app and check it against the universal merge's x64ArchFiles rule. The
+  # merge alone takes 7-17 minutes, so the full universal app is packaged by the nightly schedule and
+  # by manual runs that ask for it.
+  desktop-macos:
+    needs: changes
+    if: needs.changes.outputs.product == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      MAC_SMOKE_ARCH: ${{ (github.event_name == 'schedule' || inputs.mac_universal) && 'universal' || 'arm64' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.14.0
+      - run: corepack enable
+      - name: Resolve Yarn cache folder
+        id: yarn-cache-dir
+        run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
+      - name: Restore Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: yarn-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            yarn-${{ runner.os }}-${{ runner.arch }}-
+      - name: Resolve packaging cache inputs
+        id: packaging-inputs
+        run: echo "versions=$(node -p "$PACKAGING_CACHE_INPUTS")" >> "$GITHUB_OUTPUT"
+      - name: Restore primary runtime and Electron Builder downloads
+        id: packaging-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            apps/desktop/.desktop-build/downloads
+            apps/desktop/.desktop-build/runtime
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+            ~/Library/Caches/node-gyp
+          key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-${{ env.MAC_SMOKE_ARCH }}-${{ steps.packaging-inputs.outputs.versions }}-${{ hashFiles('vendor/deepseek-harness/scripts/primary-runtime/lock.json') }}
+          restore-keys: |
+            packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-${{ env.MAC_SMOKE_ARCH }}-
+            packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-
+      # An arm64 run that falls back to a universal entry drops its Intel payload, so the prepared
+      # arm64 runtime is reused instead of rebuilt.
+      - name: Keep only the arm64 runtime
+        if: env.MAC_SMOKE_ARCH != 'universal'
+        run: rm -rf apps/desktop/.desktop-build/runtime/x64
+      - name: Install the packaging workspaces
+        run: yarn workspaces focus dcode-desktop dcode-community-market @dcode/shared
+      - name: Save Yarn cache
+        if: github.event_name != 'pull_request' && steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
+      # The vendored Computer Use provider ships no helper application, so every packaging run builds it
+      # from the provider's sources, both CPUs even for the arm64 app. prepareCuaNative keeps a helper it
+      # finds unless this workspace recorded building it, so a restored helper is used as is. The key
+      # covers the provider release and sources, the Desktop script that invokes the builder, and Swift.
+      - name: Resolve the Computer Use helper inputs
+        id: cua-helper
+        run: |
+          dir=$(node -e "
+            const { createRequire } = require('node:module')
+            const { dirname, relative, resolve } = require('node:path')
+            try {
+              const bundle = createRequire(resolve('apps/desktop/package.json')).resolve('@deepseek-ai/dsh-cua-bundle/package.json')
+              console.log(relative(process.cwd(), dirname(createRequire(bundle).resolve('@deepseek-ai/dsh-experimental-cua-macos/package.json'))))
+            } catch { console.log('') }")
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "swift=$(xcrun swift --version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the Computer Use helpers
+        id: cua-helper-cache
+        if: steps.cua-helper.outputs.dir != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.cua-helper.outputs.dir }}/native/bin
+          key: cua-helper-${{ runner.os }}-${{ runner.arch }}-${{ env.MAC_SMOKE_ARCH }}-${{ steps.cua-helper.outputs.swift }}-${{ hashFiles(format('{0}/package.json', steps.cua-helper.outputs.dir), format('{0}/native/**', steps.cua-helper.outputs.dir), 'apps/desktop/scripts/upstream-family/cua-native.ts') }}
+      # Unit suites run on Linux; the Desktop specs with macOS-only cases run here, and so does the real
+      # login-shell spec with macOS's own zsh and bash.
+      - name: Run the macOS-only Desktop specs
+        run: node scripts/test-platform-specs.mjs
+      - run: yarn workspace dcode-desktop check:mac-package:platform
+      - name: Build macOS smoke artifact
+        env:
+          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DSH_MAC_SMOKE_ARCH: ${{ env.MAC_SMOKE_ARCH }}
+          DSH_MAC_PACKAGE_COMPRESSION: store
+          # Pull requests verify the packaged application directory in place and skip the DMG, whose
+          # build and mount cost about 45 s. Pushes to master and manual runs build and mount it.
+          DSH_MAC_SMOKE_TARGET: ${{ github.event_name == 'pull_request' && 'dir' || 'dmg' }}
+          # The packaging phase journal; the step after the build adds its durations to the job summary.
+          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+        run: yarn workspace dcode-desktop dist:mac-smoke
+      - name: Summarize packaging phases
+        if: ${{ !cancelled() }}
+        run: node scripts/summarize-packaging-run.mjs "${{ runner.temp }}" "macOS packaging phases"
+      # The universal merge rejects a thin Mach-O file that both CPU builds share unless x64ArchFiles
+      # matches it. Checking the arm64 app finds those omissions without running the merge.
+      - name: Check the arm64 app against the universal merge rule
+        if: env.MAC_SMOKE_ARCH != 'universal'
+        run: node scripts/verify-mac-x64-arch-files.mjs dcode-desktop "apps/desktop/dist/mac-smoke/mac-arm64/DCode.app"
+      # The DMG is the installable artifact. A run that packages the application directory only has no
+      # DMG, so the bundle is archived with ditto (which preserves its metadata and signature layout)
+      # and the release still carries a macOS installer. The release job publishes this artifact.
+      - name: Collect the macOS installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apps/desktop/dist/release
+          shopt -s nullglob
+          dmgs=(apps/desktop/dist/mac-smoke/*.dmg)
+          if (( ${#dmgs[@]} > 0 )); then
+            cp "${dmgs[0]}" apps/desktop/dist/release/
+          else
+            app="$(find apps/desktop/dist/mac-smoke -maxdepth 2 -name DCode.app -type d | head -n 1)"
+            if [[ -z "$app" ]]; then
+              echo 'Neither a DMG nor a DCode.app bundle exists; macOS packaging produced no installer.' >&2
+              exit 1
+            fi
+            ditto -c -k --sequesterRsrc --keepParent "$app" apps/desktop/dist/release/DCode-macos-unsigned.zip
+          fi
+          ls -lh apps/desktop/dist/release
+      - name: Upload the macOS installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: dcode-macos
+          path: apps/desktop/dist/release/*
+          if-no-files-found: error
+      - name: Save the Computer Use helpers
+        if: steps.cua-helper.outputs.dir != '' && github.event_name != 'pull_request' && steps.cua-helper-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.cua-helper.outputs.dir }}/native/bin
+          key: ${{ steps.cua-helper-cache.outputs.cache-primary-key }}
+      - name: Save primary runtime and Electron Builder downloads
+        if: github.event_name != 'pull_request' && steps.packaging-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            apps/desktop/.desktop-build/downloads
+            apps/desktop/.desktop-build/runtime
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+            ~/Library/Caches/node-gyp
+          key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
+
+  # Publish the three platform installers as the rolling `latest` release. Pull requests and the nightly
+  # schedule never publish, and only the repository owner does. The tag is fixed, so a rerun of the same
+  # or a newer build replaces the assets that keep their names instead of accumulating releases.
+  release:
+    needs: [desktop-windows, desktop-linux, desktop-macos]
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && github.repository_owner == 'Ming-QWQ520'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Publishing needs write access to releases and their tags; the downloads read this run's artifacts.
+      contents: write
+      actions: read
+    steps:
+      - name: Download the Windows installers
+        uses: actions/download-artifact@v4
+        with:
+          name: dcode-windows
+          path: release/windows
+      - name: Download the Linux installers
+        uses: actions/download-artifact@v4
+        with:
+          name: dcode-linux
+          path: release/linux
+      - name: Download the macOS installer
+        uses: actions/download-artifact@v4
+        with:
+          name: dcode-macos
+          path: release/macos
+      - name: List the release assets
+        run: ls -lhR release
+      # `overwrite_files` deletes an asset with the same name before it uploads the new one, so every run
+      # replaces the previous build instead of failing or leaving stale files behind.
+      - name: Publish the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          target_commitish: ${{ github.sha }}
+          name: DCode latest
+          prerelease: false
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          body: |
+            Unsigned CI build of DCode from `${{ github.sha }}` (`${{ github.ref_name }}`).
+
+            Build run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            - Windows: `*-Setup.exe` (NSIS installer) and `*-Portable.zip` (portable archive)
+            - Linux: `*.AppImage` and `*.deb`
+            - macOS: `*.dmg`
+
+            **The macOS build is unsigned and not notarized**, so Gatekeeper may refuse it. Right-click the
+            application, choose Open, or clear the quarantine attribute with
+            `xattr -dr com.apple.quarantine /Applications/DCode.app` after copying it out of the DMG.
+            Windows and Linux builds are unsigned as well; SmartScreen and package managers may warn.
+          files: |
+            release/windows/*
+            release/linux/*
+            release/macos/*

@@ -1,0 +1,10 @@
+{
+  "name": "@dcode/ipc-carrier",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./ipc": "./src/ipc.ts",
+    "./platform": "./src/platform.ts"
+  }
+}

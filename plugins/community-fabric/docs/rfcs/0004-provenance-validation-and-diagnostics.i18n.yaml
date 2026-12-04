@@ -1,0 +1,4 @@
+# Bilingual-pair consistency record. Both languages carry equal authority.
+# Update both files and record their normalized Git blob hashes after editing either side.
+0004-provenance-validation-and-diagnostics.md: 028ce51861995c4b2d1a4b9d2b9a46b4d04f0508
+0004-provenance-validation-and-diagnostics.zh.md: 0319ce0ad692350004cb78b97ed0a761ea593036

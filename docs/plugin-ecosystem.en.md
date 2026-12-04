@@ -1,0 +1,46 @@
+# DSH Plugin Ecosystem Manifesto
+
+[中文](plugin-ecosystem.md) | English
+
+The DSH plugin ecosystem is growing quickly. The more plugins there are, the more their ability to work together matters: if every plugin assumes or even overrides another plugin's internals, installing a few plugins starts to conflict and the ecosystem fragments. This is nobody's fault — it is the natural result of missing shared conventions.
+
+## Our vision
+
+We want to build an **open, composable, and sustainable** DSH plugin ecosystem:
+
+- **Open**: anyone can participate; official, desktop, and third-party plugins compose on the same platform as equals.
+- **Composable**: plugins extend against the same conventions, so they can be installed together and work together without interfering with each other.
+- **Sustainable**: upgrades stay backward compatible, so the ecosystem can evolve long-term without being rebuilt from scratch.
+
+## Three principles we advocate
+
+1. **Composition first**: compose capabilities through official slots, services, and patches; do not assume or override other plugins' internals.
+2. **Declare clearly**: state the services and slots you depend on; do not rely on runtime coincidences.
+3. **Compatibility first**: keep upgrades backward compatible and never break existing compositions.
+
+## The desktop shell follows these conventions
+
+DCode practices this approach: the desktop shell runs a pinned upstream runtime and the official Web frontend in an independent Electron host, rather than being installed as a plugin into someone else's harness. It still loads standard DSH profiles, and desktop-owned capabilities, official plugins, and third-party plugins all compose through the same slot/service/patch conventions without modifying upstream source.
+
+## A living document, built with the community
+
+This manifesto is not a unilateral rulebook. It is a **living document**: it follows ecosystem practice and accepts community discussion and revision. Any author can propose changes through issues, discussions, or pull requests.
+
+## The plugin marketplace: making conventions the beneficial choice
+
+The plugin marketplace ships with DCode, and plugins that follow this manifesto are easier to discover, install, and trust. We want convention-driven development to be the beneficial choice for every author, not an extra burden.
+
+## From a manifesto to a testable contract
+
+[DSH Community Fabric](../plugins/community-fabric/README.md) is turning this vision into a public Draft for manifests, capabilities, Host Descriptors, and events. It currently contains documentation only, not a released standard or runtime; plugins still use existing DSH and Cordis APIs today.
+
+Fabric capabilities begin as compatibility, consent, and audit declarations. They do not present in-process JavaScript as a security sandbox. Only a Host with evidence of real isolation may claim technical permission enforcement.
+
+The market ships with DCode and can be enabled from the official Plugins page to manage plugin bundles. Catalog inclusion means that a project matched catalog rules; it is not a security review or endorsement.
+
+## How to participate
+
+- Learn how plugins are written in [plugin development](plugin-development.en.md).
+- Read and comment on [Community Fabric RFC 0001](../plugins/community-fabric/docs/rfcs/0001-plugin-manifest-capabilities-events.md).
+- Learn how to install and manage plugins in the [user guide](user-guide.en.md).
+- Share your thoughts on this manifesto through issues and discussions.

@@ -1,0 +1,4 @@
+# Bilingual-pair consistency record. Both languages carry equal authority.
+# Update both files and record their Git blob hashes after editing either side.
+catalog-provider-contract.md: ceffd59a26c37877c7867ce78df53a1bc4e88905
+catalog-provider-contract.zh.md: b3f5e438d11f60ad574f7748df672bef5bcfcca8

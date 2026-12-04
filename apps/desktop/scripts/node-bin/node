@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "$DCODE_NODE_EXECUTABLE" --expose-internals "$@"
