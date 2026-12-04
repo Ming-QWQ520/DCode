@@ -2,7 +2,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { prepareFsExtForElectron } from './prepare-fs-ext.ts'
 import { electronBuilderEnvironment } from './electron-builder-environment.ts'
@@ -109,8 +109,9 @@ function run(
 
 /** Create the native packaging options for a verifier entry point. */
 export function createLinuxPackageOptions(verifier = './verify-linux-artifacts.ts'): LinuxPackageOptions {
-  const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-  const workspaceRoot = resolve(desktopRoot, '..')
+  const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const desktopRoot = join(repositoryRoot, 'apps', 'desktop')
+  const workspaceRoot = repositoryRoot
   const require = createRequire(import.meta.url)
   return {
     env: process.env,
@@ -207,7 +208,7 @@ export function packageLinuxArtifacts(
 const invokedPath = process.argv[1]
 if (invokedPath !== undefined && resolve(invokedPath) === fileURLToPath(import.meta.url)) {
   try {
-    await prepareDesktopInterpreters({ desktopRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..') })
+    await prepareDesktopInterpreters({ desktopRoot: join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), 'apps', 'desktop') })
     packageLinuxArtifacts()
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

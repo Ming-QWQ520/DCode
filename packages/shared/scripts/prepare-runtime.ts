@@ -232,5 +232,5 @@ export function verifyPreparedDesktopRuntime(desktopRoot: string, platform: Node
 
 const invokedPath = process.argv[1]
 if (invokedPath !== undefined && resolve(invokedPath) === fileURLToPath(import.meta.url)) {
-  await prepareDesktopInterpreters({ desktopRoot: resolve(import.meta.dirname, '..') })
+  await prepareDesktopInterpreters({ desktopRoot: join(resolve(import.meta.dirname, '..', '..', '..'), 'apps', 'desktop') })
 }

@@ -49,7 +49,7 @@ function run(command: string, args: readonly string[]): void {
 }
 
 function defaultOptions(): MacReleaseVerificationOptions {
-  const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+  const packageRoot = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), 'apps', 'desktop')
   return {
     distDir: process.argv[2] === undefined
       ? join(packageRoot, 'dist', 'mac-release')

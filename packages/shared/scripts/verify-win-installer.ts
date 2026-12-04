@@ -72,7 +72,7 @@ export function assertPortableExecutable(path: string, label: string): void {
 }
 
 function defaultOptions(): WindowsInstallerVerificationOptions {
-  const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+  const desktopRoot = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), 'apps', 'desktop')
   return {
     desktopRoot,
     version: readVersion(desktopRoot),

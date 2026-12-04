@@ -78,7 +78,10 @@ export function createPackageRunner(invocation: ProfilePnpmInvocation, directory
       if (settled || !child.pid) return
       if (process.platform === 'win32') {
         const killer = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' })
-        killer.on('error', () => { if (!settled) child.kill(kind) })
+        const fallback = (): void => { if (!settled && child.exitCode === null) child.kill(kind) }
+        killer.on('error', fallback)
+        // A taskkill that runs but is refused (access denied, already-exited PID) must not leave the tree alive.
+        killer.on('exit', code => { if (code !== 0) fallback() })
       } else {
         try { process.kill(-child.pid, kind) } catch { child.kill(kind) }
       }

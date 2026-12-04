@@ -312,11 +312,13 @@ describe('LAN HTTPS ingress', () => {
 
     const wrongHost = await httpsCall(ingress, '/', { headers: { host: '192.168.50.99' } })
     const crossSite = await httpsCall(ingress, '/', { headers: { 'sec-fetch-site': 'cross-site' } })
+    const sameSite = await httpsCall(ingress, '/', { headers: { 'sec-fetch-site': 'same-site' } })
 
     expect(wrongHost.statusCode).toBe(403)
     expect(wrongHost.body.toString('utf8')).toBe('forbidden')
     expect(crossSite.statusCode).toBe(403)
     expect(crossSite.headers['cache-control']).toBe('no-store')
+    expect(sameSite.statusCode).toBe(403)
     expect(backendHits).toBe(0)
   })
 

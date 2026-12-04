@@ -97,7 +97,7 @@ function resolvePackageRoot(requireFromDesktop: NodeJS.Require, packageName: str
 }
 
 function resolveInstalledInputs(options: PrepareFsExtOptions): InstalledFsExtInputs {
-  const scriptDesktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+  const scriptDesktopRoot = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), 'apps', 'desktop')
   const desktopRoot = resolve(options.desktopRoot ?? scriptDesktopRoot)
   const requireFromDesktop = createRequire(join(desktopRoot, 'package.json'))
   const fsExtRoot = resolve(

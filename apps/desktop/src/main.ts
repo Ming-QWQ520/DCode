@@ -134,7 +134,14 @@ const CLIENT_REPORTED = /^(?:slot entry crashed in '|slot factory occurrence cra
 let desktopShortcuts: ReturnType<typeof installDesktopShortcuts> | undefined
 /** Removes the native file drag's temporary exports, where the followed DSH release drags files natively. */
 let disposeFileDrag: (() => Promise<void>) | undefined
-const browserGuests = new DesktopBrowserGuests(() => runtime.auth ? [new URL(runtime.auth.url).origin] : [])
+// Every origin the current Host generation is published on is withheld from sidebar guests, not just loopback.
+const browserGuests = new DesktopBrowserGuests(() => {
+  const links = runtime.browserLinks()
+  const local = links.localUrl ?? (runtime.auth ? new URL(runtime.auth.url).origin : null)
+  return [local, ...links.lanUrls]
+    .filter((url): url is string => url !== null)
+    .map(url => new URL(url).origin)
+})
 let shellWindow: BrowserWindow | undefined
 let recoveryRunner: ReturnType<typeof createPackageRunner> | undefined
 let replacingWindow = false

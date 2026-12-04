@@ -28,7 +28,7 @@ if (verifyMode === 'win-portable') {
   const targets = linuxPackageTargets(process.env)
   if (targets.includes('AppImage')) assertAppImage(join(root, 'dist', `DCode-${version}-${arm64 ? 'arm64' : 'x86_64'}.AppImage`), 'DCode AppImage')
   if (targets.includes('deb')) assertDebArchive(join(root, 'dist', `DCode-${version}-${arm64 ? 'arm64' : 'amd64'}.deb`), 'DCode Debian package')
-  assertElfExecutable(join(root, 'dist', arm64 ? 'linux-arm64-unpacked' : 'linux-unpacked', 'dcode-desktop'), 'DCode Linux application')
+  assertElfExecutable(join(root, 'dist', arm64 ? 'linux-arm64-unpacked' : 'linux-unpacked', 'dcode'), 'DCode Linux application')
 } else {
   assertPortableExecutable(join(root, 'dist', `DCode-${version}-x64-Setup.exe`), 'DCode NSIS installer')
   assertPortableExecutable(join(root, 'dist', 'win-unpacked', 'DCode.exe'), 'DCode application')

@@ -21,7 +21,7 @@ import { signMacRuntime, withMacSigningIdentity } from './sign-runtime.ts'
 import { packagingStep, packagingStepSync } from './packaging-step.ts'
 
 const desktopRoot = fileURLToPath(new URL('..', import.meta.url))
-const workspaceRoot = resolve(desktopRoot, '..')
+const workspaceRoot = resolve(desktopRoot, '..', '..')
 const require = createRequire(import.meta.url)
 const APP_ID = (JSON.parse(readFileSync(join(desktopRoot, 'package.json'), 'utf8')) as { build: { appId: string } }).build.appId
 

@@ -1,5 +1,5 @@
 /**
- * Summarize a packaging phase journal (`DSH_DESKTOP_PACKAGING_RUN_DIR`) as a duration table.
+ * Summarize a packaging phase journal (`DCODE_PACKAGING_RUN_DIR`) as a duration table.
  * CI appends it to the job summary, so every packaging run shows where its time went.
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'

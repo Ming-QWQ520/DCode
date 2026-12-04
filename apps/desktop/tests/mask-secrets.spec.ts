@@ -14,6 +14,21 @@ describe('maskSecrets', () => {
     expect(masked).not.toContain('abc.def.ghi')
   })
 
+  it('masks a bearer token with a long JWT-shaped segment', () => {
+    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
+    const masked = maskSecrets(`upstream rejected Bearer ${token}`)
+    expect(masked).toBe('upstream rejected Bearer ****')
+    expect(masked).not.toContain('eyJzdWIiOiIxMjM0NTY3ODkwIn0')
+    expect(masked).not.toContain('SflKxw')
+  })
+
+  it('masks a bearer value after a named secret field', () => {
+    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
+    const masked = maskSecrets(`x-api-key: Bearer ${token}`)
+    expect(masked).toBe('x-api-key: Bearer ****')
+    expect(masked).not.toContain('eyJzdWIiOiIxMjM0NTY3ODkwIn0')
+  })
+
   it('masks basic authorization credentials', () => {
     const masked = maskSecrets('Authorization: Basic dXNlcjpwYXNzd29yZA==')
     expect(masked).toBe('Authorization: Basic ****')

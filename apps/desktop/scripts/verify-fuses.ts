@@ -65,8 +65,8 @@ async function verifyFinalArtifacts(result: { outDir: string }): Promise<string[
     verifiedPackagedResources,
   } = await packagingDeps()
   const paths = ['mac/DCode.app/Contents/MacOS/DCode', 'mac-arm64/DCode.app/Contents/MacOS/DCode',
-    'mac-universal/DCode.app/Contents/MacOS/DCode', 'win-unpacked/DCode.exe', 'linux-unpacked/dcode-desktop',
-    'linux-arm64-unpacked/dcode-desktop']
+    'mac-universal/DCode.app/Contents/MacOS/DCode', 'win-unpacked/DCode.exe', 'linux-unpacked/dcode',
+    'linux-arm64-unpacked/dcode']
   // A macOS release packages one CPU after another into the same output directory, and each run verifies the
   // application it packaged, which afterPack has checked: macOS packages always pass through afterPack.
   const executables = paths.map(path => join(result.outDir, path))

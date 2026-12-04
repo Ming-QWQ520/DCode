@@ -17,10 +17,12 @@ const NAMED_SECRET = new RegExp(
 
 /** Secret-shaped patterns applied in order to a rendered log line. */
 const SECRET_PATTERNS: readonly RegExp[] = [
-  /\bsk-[A-Za-z0-9]{12,}/gu, // OpenAI/DeepSeek-style sk- keys
-  /\b[a-zA-Z0-9]{32,}\b/gu, // long hex/base64 tokens
+  // Authorization values must be masked before the generic long-token rule: a JWT segment is
+  // itself a 32+ character run, and masking that first would leave the token's tail in the log.
   /Bearer\s+[A-Za-z0-9._-]+/giu, // Authorization bearer tokens
   /Basic\s+[A-Za-z0-9+/]+={0,2}/giu, // Authorization basic credentials
+  /\bsk-[A-Za-z0-9]{12,}/gu, // OpenAI/DeepSeek-style sk- keys
+  /\b[a-zA-Z0-9]{32,}\b/gu, // long hex/base64 tokens
 ]
 
 function maskUrl(raw: string): string {

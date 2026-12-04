@@ -2,7 +2,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   adaptMacReleaseEnvironment,
@@ -73,7 +73,8 @@ function run(command: string, args: readonly string[], cwd: string, env: NodeJS.
 }
 
 function defaultReleaseOptions(): MacReleaseOptions {
-  const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+  const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const desktopRoot = join(repositoryRoot, 'apps', 'desktop')
   const outputDir = resolve(desktopRoot, 'dist', 'mac-release')
   return {
     env: process.env,
@@ -117,11 +118,11 @@ export function releaseMac(options: MacReleaseOptions = defaultReleaseOptions())
   options.run(
     process.execPath,
     ['scripts/prepare-agents-anywhere-release.mjs', '--verify-release'],
-    resolve(options.desktopRoot, '..'),
+    resolve(options.desktopRoot, '..', '..'),
     buildEnvironment,
   )
-  options.run(process.execPath, ['scripts/prepare-dsh-market.mjs', '--check'], resolve(options.desktopRoot, '..'), buildEnvironment)
-  options.run('yarn', ['run', 'check'], resolve(options.desktopRoot, '..'), buildEnvironment)
+  options.run(process.execPath, ['scripts/prepare-dsh-market.mjs', '--check'], resolve(options.desktopRoot, '..', '..'), buildEnvironment)
+  options.run('yarn', ['run', 'check'], resolve(options.desktopRoot, '..', '..'), buildEnvironment)
   options.resetOutput()
   for (const target of options.targets ?? ['universal']) {
     options.prepareRuntime(target)
@@ -147,7 +148,8 @@ export function releaseMac(options: MacReleaseOptions = defaultReleaseOptions())
 const invokedPath = process.argv[1]
 if (invokedPath !== undefined && resolve(invokedPath) === fileURLToPath(import.meta.url)) {
   try {
-    const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+    const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+    const desktopRoot = join(repositoryRoot, 'apps', 'desktop')
     // The preflight the release flow repeats; the payload signatures must carry the identity it selects.
     const releaseEnvironment = adaptMacReleaseEnvironment(process.env)
     const ready = assertMacReleaseReady({

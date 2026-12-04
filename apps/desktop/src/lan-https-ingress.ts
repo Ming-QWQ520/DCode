@@ -84,17 +84,20 @@ function externalHost(headers: IncomingHttpHeaders): string | undefined {
   return address
 }
 
-function isCrossSite(headers: IncomingHttpHeaders): boolean {
+function fetchSiteValues(headers: IncomingHttpHeaders): readonly string[] {
   const raw = headers['sec-fetch-site']
   const values: readonly string[] = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]
-  return values.some(value => value
-    .split(',')
-    .some(item => item.trim().toLowerCase() === 'cross-site'))
+  return values.flatMap(value => value.split(',').map(item => item.trim().toLowerCase()))
 }
 
 function permits(headers: IncomingHttpHeaders, allowedAddresses: ReadonlySet<string>): boolean {
   const host = externalHost(headers)
-  return host !== undefined && allowedAddresses.has(host) && !isCrossSite(headers)
+  if (host === undefined || !allowedAddresses.has(host)) return false
+  // Browsers classify another port on the same address as `same-site`; cookies are host-scoped and
+  // ignore ports, so such a page must not reach the authenticated Host with the user's session.
+  // Requests without a Fetch-Site header come from non-browser clients the LAN edge also serves.
+  const sites = fetchSiteValues(headers)
+  return sites.length === 0 || sites.some(site => site === 'same-origin' || site === 'none')
 }
 
 function isForwardingIdentityHeader(name: string): boolean {

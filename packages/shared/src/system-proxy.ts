@@ -192,7 +192,7 @@ export function buildDesktopProxyOverlay(input: DesktopProxyOverlayInput): Deskt
       summary: `outbound proxy = none (source: none; ${reason})`,
     }
   }
-  const noProxy = mergeNoProxy([env.get('no_proxy')?.value ?? env.get('NO_PROXY')?.value, ...lanAddresses, '.local'])
+  const noProxy = mergeNoProxy([env.get('no_proxy')?.value, env.get('NO_PROXY')?.value, ...lanAddresses, '.local'])
   const overlay: Record<string, string> = { no_proxy: noProxy }
   if (probe.http !== undefined) overlay.http_proxy = probe.http
   if (probe.https !== undefined) overlay.https_proxy = probe.https

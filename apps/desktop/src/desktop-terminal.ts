@@ -1,7 +1,7 @@
 /** Isolated command-line environment launched from the DCode tray. */
 
 import type { SpawnOptions } from 'node:child_process'
-import { chmodSync, lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { basename, dirname, join } from 'node:path'
 import { profileName as assertDesktopProfileName } from './profiles.ts'
@@ -95,6 +95,12 @@ function unlinkTemporaryFile(filename: string): void {
 
 /** Replace one generated file without following a pre-existing target symlink. */
 function replacePrivateFile(filename: string, contents: string, mode: number): void {
+  // Replacing an identical shim can fail on Windows while another terminal still executes it.
+  const existing = lstatSync(filename, { throwIfNoEntry: false })
+  if (existing?.isFile() && !existing.isSymbolicLink() && readFileSync(filename, 'utf8') === contents) {
+    if ((existing.mode & 0o777) !== mode) chmodSync(filename, mode)
+    return
+  }
   const temporary = join(dirname(filename), `.${basename(filename)}.${process.pid}.${randomUUID()}.tmp`)
   try {
     writeFileSync(temporary, contents, { encoding: 'utf8', flag: 'wx', mode })

@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { withoutMacReleaseSecrets } from './release-preflight.ts'
 import {
@@ -93,8 +93,9 @@ function run(
 }
 
 function defaultOptions(): MacSmokePackageOptions {
-  const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-  const workspaceRoot = resolve(desktopRoot, '..')
+  const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const desktopRoot = join(repositoryRoot, 'apps', 'desktop')
+  const workspaceRoot = repositoryRoot
   const require = createRequire(import.meta.url)
   const outputDir = resolve(desktopRoot, 'dist', 'mac-smoke')
   return {
@@ -218,7 +219,7 @@ const invokedPath = process.argv[1]
 if (invokedPath !== undefined && resolve(invokedPath) === fileURLToPath(import.meta.url)) {
   try {
     // The interpreter payloads are downloaded and assembled before the long package gate; the flow re-checks them right before electron-builder.
-    await prepareDesktopInterpreters({ desktopRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..') })
+    await prepareDesktopInterpreters({ desktopRoot: join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), 'apps', 'desktop') })
     packageMacSmoke()
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

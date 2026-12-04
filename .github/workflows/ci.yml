@@ -213,11 +213,11 @@ jobs:
       - run: yarn workspace dcode-desktop check:win-package:platform
       - name: Build Windows installer
         env:
-          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DCODE_PACKAGE_CHECK_ALREADY_RAN: '1'
           # CI artifacts are never published; skipping compression saves minutes.
-          DSH_WINDOWS_PACKAGE_COMPRESSION: store
+          DCODE_WINDOWS_PACKAGE_COMPRESSION: store
           # The packaging phase journal; the step after the build adds its durations to the job summary.
-          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+          DCODE_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: yarn workspace dcode-desktop dist:win
       # The installer's staged directory replacement against private directories: updates, held files,
       # rollback, a location this account may not write to, and a payload missing an application file.
@@ -227,11 +227,11 @@ jobs:
         run: yarn workspace dcode-desktop verify:installer-directories
       - name: Build Windows portable archive
         env:
-          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
-          DSH_WINDOWS_PACKAGE_COMPRESSION: store
-          DSH_WINDOWS_REUSE_UNPACKED: '1'
+          DCODE_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DCODE_WINDOWS_PACKAGE_COMPRESSION: store
+          DCODE_WINDOWS_REUSE_UNPACKED: '1'
           # The packaging phase journal; the step after the build adds its durations to the job summary.
-          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+          DCODE_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: yarn workspace dcode-desktop dist:win-portable
       - name: Summarize packaging phases
         if: ${{ !cancelled() }}
@@ -306,13 +306,13 @@ jobs:
       - run: yarn workspace dcode-desktop check:linux-package:platform
       - name: Build Linux artifacts
         env:
-          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
-          DSH_LINUX_PACKAGE_COMPRESSION: store
+          DCODE_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DCODE_LINUX_PACKAGE_COMPRESSION: store
           # The Debian package takes about 100 s and its check reads only the archive header, so pull
           # requests build the AppImage alone. Pushes to master and manual runs build both.
-          DSH_LINUX_PACKAGE_TARGETS: ${{ github.event_name == 'pull_request' && 'AppImage' || 'AppImage,deb' }}
+          DCODE_LINUX_PACKAGE_TARGETS: ${{ github.event_name == 'pull_request' && 'AppImage' || 'AppImage,deb' }}
           # The packaging phase journal; the step after the build adds its durations to the job summary.
-          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+          DCODE_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: yarn workspace dcode-desktop dist:linux
       - name: Summarize packaging phases
         if: ${{ !cancelled() }}
@@ -430,14 +430,14 @@ jobs:
       - run: yarn workspace dcode-desktop check:mac-package:platform
       - name: Build macOS smoke artifact
         env:
-          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
-          DSH_MAC_SMOKE_ARCH: ${{ env.MAC_SMOKE_ARCH }}
-          DSH_MAC_PACKAGE_COMPRESSION: store
+          DCODE_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DCODE_MAC_SMOKE_ARCH: ${{ env.MAC_SMOKE_ARCH }}
+          DCODE_MAC_PACKAGE_COMPRESSION: store
           # Pull requests verify the packaged application directory in place and skip the DMG, whose
           # build and mount cost about 45 s. Pushes to master and manual runs build and mount it.
-          DSH_MAC_SMOKE_TARGET: ${{ github.event_name == 'pull_request' && 'dir' || 'dmg' }}
+          DCODE_MAC_SMOKE_TARGET: ${{ github.event_name == 'pull_request' && 'dir' || 'dmg' }}
           # The packaging phase journal; the step after the build adds its durations to the job summary.
-          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+          DCODE_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: yarn workspace dcode-desktop dist:mac-smoke
       - name: Summarize packaging phases
         if: ${{ !cancelled() }}
@@ -446,7 +446,7 @@ jobs:
       # matches it. Checking the arm64 app finds those omissions without running the merge.
       - name: Check the arm64 app against the universal merge rule
         if: env.MAC_SMOKE_ARCH != 'universal'
-        run: node scripts/verify-mac-x64-arch-files.mjs dcode-desktop "apps/desktop/dist/mac-smoke/mac-arm64/DCode.app"
+        run: node scripts/verify-mac-x64-arch-files.mjs apps/desktop "apps/desktop/dist/mac-smoke/mac-arm64/DCode.app"
       # The DMG is the installable artifact. A run that packages the application directory only has no
       # DMG, so the bundle is archived with ditto (which preserves its metadata and signature layout)
       # and the release still carries a macOS installer. The release job publishes this artifact.

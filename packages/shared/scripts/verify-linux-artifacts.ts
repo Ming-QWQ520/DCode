@@ -115,7 +115,7 @@ export function assertDebArchive(path: string, label: string): void {
 }
 
 function defaultOptions(): LinuxArtifactVerificationOptions {
-  const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+  const desktopRoot = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), 'apps', 'desktop')
   return {
     desktopRoot,
     version: readVersion(desktopRoot),
@@ -131,9 +131,9 @@ export function verifyLinuxArtifacts(
   options: LinuxArtifactVerificationOptions = defaultOptions(),
 ): LinuxArtifacts {
   const distDir = join(options.desktopRoot, 'dist')
-  const appImagePath = join(distDir, `DSH-Desktop-${options.version}-x86_64.AppImage`)
-  const debPath = join(distDir, `DSH-Desktop-${options.version}-amd64.deb`)
-  const applicationPath = join(distDir, 'linux-unpacked', 'dsh-desktop')
+  const appImagePath = join(distDir, `DCode-${options.version}-x86_64.AppImage`)
+  const debPath = join(distDir, `DCode-${options.version}-amd64.deb`)
+  const applicationPath = join(distDir, 'linux-unpacked', 'dcode')
 
   assertAppImage(appImagePath, 'Linux AppImage')
   assertDebArchive(debPath, 'Linux Debian package')

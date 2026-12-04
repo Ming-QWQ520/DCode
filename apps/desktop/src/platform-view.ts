@@ -111,8 +111,16 @@ export class DesktopPlatformView {
     let failure: { error: unknown } | null
     let client: PlatformHeaders
     try {
-      // Sanitize persisted authentication even after an unclean previous process exit.
-      [failure, client] = await Promise.all([this.cleanStorage(browserSession), this.headers ??= import('@deepseek-ai/dsh-deepseek-account/client-metadata')])
+      // Sanitize persisted authentication even after an unclean previous process exit. A failed
+      // import must not stay cached for the process lifetime: a later open can succeed after the
+      // runtime package recovers, so the rejection clears the memo.
+      [failure, client] = await Promise.all([
+        this.cleanStorage(browserSession),
+        this.headers ??= import('@deepseek-ai/dsh-deepseek-account/client-metadata').catch((error: unknown) => {
+          this.headers = undefined
+          throw error
+        }),
+      ])
     } catch (error) {
       if (generation === this.generation) this.close()
       throw error

@@ -30,11 +30,11 @@ const WINDOWS_COMPRESSION_LEVELS = new Set(['store', 'normal', 'maximum'])
 export function windowsCompressionOverride(
   environment: NodeJS.ProcessEnv,
 ): string | undefined {
-  const value = environment.DSH_WINDOWS_PACKAGE_COMPRESSION
+  const value = environment.DCODE_WINDOWS_PACKAGE_COMPRESSION
   if (value === undefined || value === '') return undefined
   if (!WINDOWS_COMPRESSION_LEVELS.has(value)) {
     throw new Error(
-      `DSH_WINDOWS_PACKAGE_COMPRESSION must be store, normal, or maximum; received ${JSON.stringify(value)}`,
+      `DCODE_WINDOWS_PACKAGE_COMPRESSION must be store, normal, or maximum; received ${JSON.stringify(value)}`,
     )
   }
   return value
@@ -106,8 +106,9 @@ function run(
 
 /** Create the native packaging options for a verifier entry point. */
 export function createWindowsPackageOptions(verifier = './verify-win-installer.ts'): WindowsPackageOptions {
-  const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-  const workspaceRoot = resolve(desktopRoot, '..')
+  const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const desktopRoot = join(repositoryRoot, 'apps', 'desktop')
+  const workspaceRoot = repositoryRoot
   const require = createRequire(import.meta.url)
   const windowsRoot = process.env.SystemRoot ?? process.env.WINDIR
   return {
@@ -224,7 +225,7 @@ const invokedPath = process.argv[1]
 if (invokedPath !== undefined && resolve(invokedPath) === fileURLToPath(import.meta.url)) {
   try {
     // The interpreter payload is downloaded and assembled before the long package gate; the flow re-checks it right before electron-builder.
-    await prepareDesktopInterpreters({ desktopRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..') })
+    await prepareDesktopInterpreters({ desktopRoot: join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), 'apps', 'desktop') })
     packageWindowsInstaller()
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

@@ -139,6 +139,14 @@ describe('withSystemProxy', () => {
     expect(environment.getFrom('HTTPS_PROXY', ['user-env'])).toBeUndefined()
   })
 
+  it('keeps a populated NO_PROXY when the lowercase no_proxy is empty', () => {
+    const base = snapshot({ source: 'process', values: { no_proxy: '', NO_PROXY: 'corp.internal,10.0.0.0/8' } })
+    const { environment, resolution } = withSystemProxy(base, { https: PROXY }, ['192.168.1.5'])
+
+    expect(resolution.source).toBe('system')
+    expect(environment.get('NO_PROXY')?.value).toBe('corp.internal,10.0.0.0/8,192.168.1.5,.local')
+  })
+
   it('keeps an exported proxy and leaves the environment untouched', () => {
     const base = snapshot({ source: 'process', values: { HTTPS_PROXY: 'http://corp:8080' } })
     const { environment, resolution } = withSystemProxy(base, { https: PROXY }, [])
