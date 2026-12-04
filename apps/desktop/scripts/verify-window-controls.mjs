@@ -213,7 +213,7 @@ try {
   await footer.evaluate(element => {
     for (const label of ['手机连接', '插件市场', '扩展入口']) {
       const button = document.createElement('button')
-      button.dataset.nextFooterFixture = ''
+      button.dataset.dcodeFooterFixture = ''
       button.textContent = label
       button.style.cssText = 'width:calc(100% + 4px);margin:-2px;padding:12px;text-align:left;border-radius:12px'
       element.appendChild(button)
@@ -445,7 +445,7 @@ try {
   assert.equal(await page.locator('[data-plugin-item="dcode-computer-use"]').count(), 0)
   const markets = controls.getByRole('radiogroup', { name: /插件市场|Plugin market/ })
   assert.equal(await markets.getByRole('radio').count(), 2)
-  const communityChoice = markets.getByRole('radio', { name: 'dcode-community-market', exact: true })
+  const communityChoice = markets.getByRole('radio', { name: /dcode-community-market/ })
   const dshChoice = markets.getByRole('radio', { name: /dsh-market/ })
   const assertMarketStyles = async stage => {
     assert.equal(await page.locator('#dcode-settings-styles').getAttribute('data-plugin'), 'dcode-desktop',
@@ -902,7 +902,7 @@ try {
       }
     })
     assert.deepEqual(profileCards, { fill: true, stroke: true, selectedFill: true, selectedBorder: true, radius: true }, colorScheme)
-    await settings.locator('#dcode-profile-title').scrollIntoViewIfNeeded()
+    await settings.locator('#dsh-desktop-profile-title').scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(screenshots, `desktop-profiles-${colorScheme}.png`), animations: 'disabled' })
   }
   const dataDirectory = settings.locator('[data-dcode-data-directory]')
@@ -951,7 +951,7 @@ try {
   await startupLimit.scrollIntoViewIfNeeded()
   await page.screenshot({ path: join(screenshots, 'desktop-startup-limit.png'), animations: 'disabled' })
   assert.equal(await settings.getByRole('radio', { name: /增强模式|扩展模式|Advanced mode|Extended mode/ }).count(), 0)
-  assert.equal(await settings.locator('#dcode-market-title, #dcode-aa-title').count(), 0)
+  assert.equal(await settings.locator('#dsh-desktop-market-title, #dsh-desktop-aa-title').count(), 0)
   await openSettingsTab('通用')
   const closeToTray = settings.getByRole('switch', { name: /关闭窗口后保持后台运行|Keep running after closing the window/ })
   assert.equal(await closeToTray.isChecked(), true)
@@ -1038,7 +1038,7 @@ try {
   await browserAccess.click()
   await loginRows.first().waitFor({ state: 'hidden' })
   await openSettingsTab('通用')
-  await settings.locator('#dcode-notifications-title').scrollIntoViewIfNeeded()
+  await settings.locator('#dsh-desktop-notifications-title').scrollIntoViewIfNeeded()
   await page.screenshot({ path: join(screenshots, 'desktop-notification-settings.png'), animations: 'disabled' })
   await openSettingsTab('Profile 与数据')
   await settings.getByRole('radio', { name: /^work/ }).click()
@@ -1182,7 +1182,7 @@ try {
   assert.equal(await webPage.evaluate(() => window.dcode === undefined), true)
   assert.equal(await webPage.evaluate(() => globalThis.__DSH_TRANSPORT__?.ownsHost === true), false)
   assert.equal(await webPage.evaluate(() => window.dshDesktop === undefined), true)
-  assert.equal(await webPage.locator('#dcode-sidebar-footer-styles').count(), 0)
+  assert.equal(await webPage.locator('#dsh-desktop-sidebar-footer-styles').count(), 0)
   await webPage.getByRole('button', { name: /^(关闭|Close)$/ }).click()
   await webPage.getByRole('button', { name: /^(插件|Plugins)$/ }).click()
   await webPage.locator('[data-dcode-plugin-controls]').waitFor()

@@ -10,13 +10,13 @@ LoadLanguageFile "${NSISDIR}\Contrib\Language files\English.nlf"
 
 !define PRODUCT_NAME "Smoke"
 !define VERSION "1.0.0"
-!define DSH_UPDATER_CACHE_NAME "dsh-directory-smoke-updater"
+!define DCODE_UPDATER_CACHE_NAME "dsh-directory-smoke-updater"
 !define APP_EXECUTABLE_FILENAME "Smoke.exe"
 !define UNINSTALL_FILENAME "Uninstall Smoke.exe"
 !macro installApplicationFiles
   !insertmacro dshExtractPayload "${PAYLOAD_FILE}"
 !macroend
-!include "..\..\..\dsh-plugin-desktop\build\installer.nsh"
+!include "..\..\build\installer.nsh"
 !insertmacro customHeader
 
 ; electron-builder inserts preInit first in its own .onInit.
