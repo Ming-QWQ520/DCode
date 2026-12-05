@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [master]
+    branches: [main]
   push:
-    branches: [master]
+    branches: [main]
   # Pull requests and pushes package the arm64 macOS app; the universal macOS smoke runs nightly.
   # 19:23 UTC is 03:23 in Beijing.
   schedule:
@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  # The event keeps a push to master and the nightly universal smoke from cancelling each other.
+  # The event keeps a push to main and the nightly universal smoke from cancelling each other.
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
@@ -36,7 +36,7 @@ env:
     [m.version, 'electron' + m.devDependencies.electron, 'builder' + m.devDependencies['electron-builder'], 'pnpm' + m.dependencies.pnpm].join('-')
 
 # Pull requests only restore caches; pushes, manual runs and the nightly schedule save them. Pull
-# requests therefore never upload duplicates of master's entries or evict them from the cache budget.
+# requests therefore never upload duplicates of main's entries or evict them from the cache budget.
 jobs:
   # Keep required checks conclusive for documentation-only changes. Workflow
   # path filters can leave required checks pending, so classify inside the run.
@@ -214,8 +214,9 @@ jobs:
       - name: Build Windows installer
         env:
           DCODE_PACKAGE_CHECK_ALREADY_RAN: '1'
-          # CI artifacts are never published; skipping compression saves minutes.
-          DCODE_WINDOWS_PACKAGE_COMPRESSION: store
+          # Release assets are published from these artifacts; maximum compression
+          # shrinks the downloads and only affects install time, never runtime performance.
+          DCODE_WINDOWS_PACKAGE_COMPRESSION: maximum
           # The packaging phase journal; the step after the build adds its durations to the job summary.
           DCODE_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: yarn workspace dcode-desktop dist:win
@@ -228,7 +229,9 @@ jobs:
       - name: Build Windows portable archive
         env:
           DCODE_PACKAGE_CHECK_ALREADY_RAN: '1'
-          DCODE_WINDOWS_PACKAGE_COMPRESSION: store
+          # Release assets are published from these artifacts; maximum compression
+          # shrinks the downloads and only affects install time, never runtime performance.
+          DCODE_WINDOWS_PACKAGE_COMPRESSION: maximum
           DCODE_WINDOWS_REUSE_UNPACKED: '1'
           # The packaging phase journal; the step after the build adds its durations to the job summary.
           DCODE_PACKAGING_RUN_DIR: ${{ runner.temp }}
@@ -307,9 +310,9 @@ jobs:
       - name: Build Linux artifacts
         env:
           DCODE_PACKAGE_CHECK_ALREADY_RAN: '1'
-          DCODE_LINUX_PACKAGE_COMPRESSION: store
+          DCODE_LINUX_PACKAGE_COMPRESSION: maximum
           # The Debian package takes about 100 s and its check reads only the archive header, so pull
-          # requests build the AppImage alone. Pushes to master and manual runs build both.
+          # requests build the AppImage alone. Pushes to main and manual runs build both.
           DCODE_LINUX_PACKAGE_TARGETS: ${{ github.event_name == 'pull_request' && 'AppImage' || 'AppImage,deb' }}
           # The packaging phase journal; the step after the build adds its durations to the job summary.
           DCODE_PACKAGING_RUN_DIR: ${{ runner.temp }}
@@ -432,9 +435,9 @@ jobs:
         env:
           DCODE_PACKAGE_CHECK_ALREADY_RAN: '1'
           DCODE_MAC_SMOKE_ARCH: ${{ env.MAC_SMOKE_ARCH }}
-          DCODE_MAC_PACKAGE_COMPRESSION: store
+          DCODE_MAC_PACKAGE_COMPRESSION: maximum
           # Pull requests verify the packaged application directory in place and skip the DMG, whose
-          # build and mount cost about 45 s. Pushes to master and manual runs build and mount it.
+          # build and mount cost about 45 s. Pushes to main and manual runs build and mount it.
           DCODE_MAC_SMOKE_TARGET: ${{ github.event_name == 'pull_request' && 'dir' || 'dmg' }}
           # The packaging phase journal; the step after the build adds its durations to the job summary.
           DCODE_PACKAGING_RUN_DIR: ${{ runner.temp }}

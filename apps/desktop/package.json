@@ -50,6 +50,7 @@
   },
   "dependencies": {
     "@agents-anywhere/dsh-bridge-next": "file:../vendor/agents-anywhere/agents-anywhere-dsh-bridge-next-2.2.0-desktop.cb364f42d2f3f.r2afb7d8b.tgz",
+    "@dcode/acp-bridge": "workspace:*",
     "@dcode/ipc-carrier": "workspace:*",
     "@dcode/shared": "workspace:*",
     "@deepseek-ai/cordis": "4.1.0",
@@ -277,6 +278,7 @@
     "extract-zip": "2.0.1",
     "fflate": "0.8.2",
     "immer": "^10.1.1",
+    "jsdom": "^25.0.1",
     "katex": "^0.16.47",
     "lucide-react": "^1.33.0",
     "mdast-util-math": "^3.0.0",

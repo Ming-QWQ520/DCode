@@ -75,7 +75,6 @@ export function DesktopSettingsAccessTab({ model }: { model: DesktopSettingsMode
         <p className="dcodeDesktopSettingsNotice">{t('browserCompatibilityNotice')}</p>
         <DesktopSettingsToggleRow
           label={t('lanAccess')}
-          badge={t('beta')}
           checked={networkExposure === 'lan'}
           disabled={!browserAccess || !settingsWritable}
           onChange={(checked) => {

@@ -113,12 +113,12 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
   }
 
   const builtinMarkets = [
-    { value: 'community', title: 'dcode-community-market', badge: 'Beta', detail: t('DCode 内置的开放插件市场，支持添加和选择自定义插件数据源。', 'DCode’s open plugin market, with support for custom plugin sources.') },
+    { value: 'community', title: 'dcode-community-market', detail: t('DCode 内置的开放插件市场，支持添加和选择自定义插件数据源。', 'DCode’s open plugin market, with support for custom plugin sources.') },
     { value: 'dsh', title: 'dsh-market', detail: t('社区热门的插件市场，数据来自 awesome-dsh-plugin。', 'A popular community market, powered by awesome-dsh-plugin.') },
   ] as const
   const exposures = [
     { value: 'loopback', title: t('仅这台电脑', 'This computer only'), detail: t('只有这台电脑上的浏览器可以访问。', 'Only browsers on this computer can connect.') },
-    { value: 'lan', title: t('局域网', 'Local network'), badge: 'Beta', detail: t('同一局域网中的其他设备可通过访问链接连接。请先在访问设备上安装并信任本机提供的证书。', 'Other devices on the same local network can connect using the access link. First install and trust the certificate provided by this computer on each device.') },
+    { value: 'lan', title: t('局域网', 'Local network'), detail: t('同一局域网中的其他设备可通过访问链接连接。请先在访问设备上安装并信任本机提供的证书。', 'Other devices on the same local network can connect using the access link. First install and trust the certificate provided by this computer on each device.') },
   ] as const
 
   return <><DesktopFrame /><div className="next-onboarding dshNativeContent" lang={locale} data-platform={platform} data-material={material}>
@@ -175,7 +175,7 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
           {page === 1 && <div className="grid w-full gap-3" aria-label={t('插件市场', 'Plugin market')}>
             <RadioGroup aria-label={t('内置插件市场', 'Built-in plugin markets')} className="next-onboarding-choice-group" value={market} disabled={disabled || !marketEnabled} onValueChange={value => { if (marketEnabled) setMarket(value as Market) }}>
               {builtinMarkets.map(option => <label className="next-onboarding-choice" data-selected={marketEnabled && market === option.value} data-disabled={!marketEnabled} key={option.value}>
-                <span className="next-onboarding-choice-copy"><strong><span id={`market-${option.value}`}>{option.title}</span>{'badge' in option && option.badge && <small>{option.badge}</small>}</strong><span>{option.detail}</span></span>
+                <span className="next-onboarding-choice-copy"><strong><span id={`market-${option.value}`}>{option.title}</span></strong><span>{option.detail}</span></span>
                 <RadioGroupItem value={option.value} aria-labelledby={`market-${option.value}`} />
               </label>)}
             </RadioGroup>
@@ -219,7 +219,7 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
               const optionDisabled = disabled || !browserAccess
               const selected = browserAccess && networkExposure === option.value
               return <label className="next-onboarding-choice" data-selected={selected} data-disabled={optionDisabled || undefined} key={option.value}>
-                <span className="next-onboarding-choice-copy"><strong><span id={`exposure-${option.value}`}>{option.title}</span>{'badge' in option && <small>{option.badge}</small>}</strong><span>{option.detail}</span></span>
+                <span className="next-onboarding-choice-copy"><strong><span id={`exposure-${option.value}`}>{option.title}</span></strong><span>{option.detail}</span></span>
                 <RadioGroupItem value={option.value} disabled={optionDisabled} aria-labelledby={`exposure-${option.value}`} />
               </label>
             })}

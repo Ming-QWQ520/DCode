@@ -174,7 +174,7 @@ try {
   await page.waitForFunction(() => globalThis.__NEXT_TEST_BOOT__.rendererStatus === 'healthy')
   // The DCode client opened its failure reports on the official slot registry and client logger.
   await page.waitForFunction(() => globalThis.__NEXT_TEST_DIAGNOSTICS__?.[0]?.kind === 'ready')
-  const collapse = page.getByRole('button', { name: /^(收起侧边栏|Collapse sidebar)$/ })
+  const collapse = page.locator('[aria-label="Toggle sidebar"]')
   const reopen = page.locator('div:has(> [data-sidebar-opener])').getByRole('button', { name: /^(打开侧边栏|Open sidebar)$/ })
   const conversationHeader = page.locator('header[data-window-drag]:has([data-conversation-header-leading])')
   const drag = page.locator('header[data-window-drag]:has([data-conversation-header-leading]), [data-plugin-page-header][data-window-drag]')
@@ -188,7 +188,13 @@ try {
       return getComputedStyle(portal).getPropertyValue('-webkit-app-region')
     }), 'no-drag', 'The official modal portal subtracts its covering surface')
   }
-  await collapse.waitFor({ state: 'visible' })
+  // The whale brand mark carries the toggle; the official brand row marks itself aria-hidden,
+  // so the role query includes hidden targets and the state check uses the bounding box.
+  await collapse.waitFor({ state: 'attached' })
+  await page.waitForFunction(() => {
+    const toggle = document.querySelector('[aria-label="Toggle sidebar"]')
+    return toggle !== null && toggle.getBoundingClientRect().height > 0
+  })
   assert.deepEqual(await page.evaluate(() => globalThis.__DSH_TRANSPORT__), { ownsHost: true, streamBaseUrl },
     'The official entry must execute its Desktop boot branch')
   assert.equal(await page.evaluate(() => globalThis.__NEXT_TEST_BOOT__.calls), 1)
@@ -256,7 +262,7 @@ try {
       const regions = [...document.querySelectorAll('*')].flatMap(element => {
         const style = getComputedStyle(element)
         const region = style.getPropertyValue('-webkit-app-region')
-        if (region === 'none' || style.visibility !== 'visible' || ['none', 'contents', 'inline'].includes(style.display)) return []
+        if ((region !== 'drag' && region !== 'no-drag') || style.visibility !== 'visible' || ['none', 'contents', 'inline'].includes(style.display)) return []
         const box = element.getBoundingClientRect()
         const collected = [{ region, box }]
         // The one generated box this reads: the part of the Plugins head that does not paint.

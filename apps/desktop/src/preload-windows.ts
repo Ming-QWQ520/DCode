@@ -1,21 +1,17 @@
-import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 /** Synchronizes Windows context menus and caption colors with the application document. */
 import { ipcRenderer } from 'electron'
 import { IPC as DESKTOP_IPC } from '@dcode/ipc-carrier/ipc'
 import { installWindowsMenu } from './preload-menu.ts'
 
-/** Install the Windows-only titlebar marker and observe application language and palette changes. */
+/**
+ * Install the Windows caption observers. The frameless shell keeps no reserved title bar strip:
+ * the native overlay buttons float over the page's top-right corner, and the client's window
+ * chrome cluster reserves the space beside them, so the marker the official frontend keys its
+ * title-bar layout on is deliberately not set.
+ */
 export function syncWindowsAppearance(): void {
   if (process.platform !== 'win32') return
-  const mark = (): void => {
-    const root = document.documentElement
-    root.dataset.windowsTitlebar = ''
-    root.style.setProperty('--dsh-windows-titlebar-height', `${WINDOWS_TITLEBAR_HEIGHT}px`)
-  }
-  // The root can be absent before the HTML parser creates it.
-  if ((document.documentElement as HTMLElement | null) !== null) mark()
   const install = (): void => {
-    mark()
     const root = document.documentElement
     const menu = installWindowsMenu()
     const probe = document.createElement('span')
@@ -60,3 +56,4 @@ export function syncWindowsAppearance(): void {
   if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', install, { once: true })
   else install()
 }
+

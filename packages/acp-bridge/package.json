@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Agent Client Protocol bridging between DCode and external agents (scaffold)",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./*": "./src/*",
+    "./package.json": "./package.json"
   }
 }

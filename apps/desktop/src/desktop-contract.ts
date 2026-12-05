@@ -140,6 +140,8 @@ export type DesktopCommand =
   | { type: 'restart' | 'recover' | 'safe-mode' | 'normal-mode' | 'rollback' | 'repair-global'
     | 'reload' | 'devtools' | 'terminal' | 'open-home' | 'open-profile' | 'open-logs' | 'open-backups'
     | 'diagnostics' | 'open-browser' | 'open-lan' | 'copy-browser' | 'copy-lan' | 'export-ca' | 'quit' }
+  /** Frameless-shell window controls for the platforms without native caption buttons. */
+  | { type: 'window'; action: 'minimize' | 'maximize' | 'close' }
 
 export interface DesktopBridge {
   readonly renderer?: DesktopRendererBridge

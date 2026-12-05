@@ -59,10 +59,10 @@ const run = (command: string, args: readonly string[], cwd: string, env: NodeJS.
     ? ['--import', new URL('./packaging-builder.mjs', import.meta.url).href, ...forwarded]
     : forwarded
   // The pinned app-builder-lib patch still reads its historical name; keep both in step until the
-  // patch is refreshed so the fast archive options stay scoped to DCode builds.
-  const builderEnv = isBuilder
-    ? { ...env, DCODE_WINDOWS_FAST_COMPRESSION: '1', DSH_NEXT_WINDOWS_FAST_COMPRESSION: '1' }
-    : env
+  // patch is refreshed so the fast archive options stay scoped to DCode builds. Release artifacts
+  // ship as downloads, so the full dictionary and solid archives stay on: the smaller installers
+  // are worth the extra CI minutes and decompression cost is install-time only.
+  const builderEnv = env
   packagingStepSync(stage, () => runDcodePackagingCommand(command, measuredArgs, cwd, builderEnv, workspaceRoot))
 }
 const listCodeSigningIdentities = (env: NodeJS.ProcessEnv): string => {

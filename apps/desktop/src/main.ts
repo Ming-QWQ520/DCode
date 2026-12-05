@@ -425,6 +425,9 @@ function createWindow(preload: string, primary = false): BrowserWindow {
       titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT, color: WINDOWS_CAPTION_FILL,
         symbolColor: nativeTheme.shouldUseDarkColors ? '#f9fafb' : '#0f1115' },
     } : {}),
+    // Linux draws its caption in the page: the frameless window keeps the client's window
+    // controls and drag strip at the top-right instead of a native title bar.
+    ...(process.platform === 'linux' && primary ? { frame: false } : {}),
     ...(process.platform === 'darwin' ? {
       ...(primary ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 18 } } : {}),
       vibrancy: runtime.preferences.macosMaterial === 'transparent' ? 'sidebar' as const : undefined,
@@ -755,6 +758,18 @@ async function performCommand(input: Record<string, unknown>, type: string, sour
   }
   if (type === 'close-controls') { shellWindow?.close(); return }
   if (type === 'quit') { app.quit(); return }
+  // The frameless shell's in-page window controls; every platform accepts them.
+  if (type === 'window') {
+    const action = input.action
+    if (action !== 'minimize' && action !== 'maximize' && action !== 'close') throw new Error('Invalid window action')
+    openMain()
+    const window = mainWindow ?? shellWindow
+    if (window === undefined || window.isDestroyed()) return
+    if (action === 'minimize') window.minimize()
+    else if (action === 'maximize') { if (window.isMaximized()) window.unmaximize(); else window.maximize() }
+    else window.close()
+    return
+  }
   if (runtime.busy || quitting) throw new Error(t('另一项操作正在进行，请稍候。', 'Another operation is in progress.'))
   runtime.busy = true; native.refresh()
   try {

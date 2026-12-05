@@ -1,11 +1,12 @@
 /** Compose DCode capabilities into the official frontend. */
-import { createElement, useEffect, useState } from 'react'
+import { createElement, useEffect, useState, type ReactElement } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import { installDesktopSettingsStyles } from './desktop-settings-styles.ts'
 import { installSidebarFooterStyles, setSidebarFooterBalanced, setSidebarFooterCompat } from './sidebar-footer-styles.ts'
@@ -23,12 +24,22 @@ import { SettingsRequests } from './settings-requests.tsx'
 import type { DesktopSettingsLocaleKey } from '@dcode/shared/client/desktop-settings-locales.ts'
 import { installRendererRecovery } from './renderer-recovery.ts'
 import { installClientDiagnostics } from './client-diagnostics.ts'
+import { installDomPolish } from './zcode/dom-polish.ts'
+import { installZcStyles } from './zcode/styles.ts'
+import { ZC_LOCALE_NAMESPACE, zcLocaleTables } from './zcode/locale.ts'
+import { ZcBrandMark, ZcBrandName } from './zcode/sidebar-brand.tsx'
+import { ZcModelSelector } from './zcode/model-selector.tsx'
+import { ZcModelManagement } from './zcode/model-management.tsx'
+import { ZcPermissionModes } from './zcode/permission-modes.tsx'
+import { ZcWindowChrome } from './zcode/window-chrome.tsx'
+import { safeDirectoryFor, openSettingsSection, registerWithInjectedProps } from './zcode/shell.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
     'desktop.settings': DesktopSettingsLocaleKey | 'sidebarFooterCompat' | 'sidebarFooterCompatBody' | 'sidebarFooterBalanced' | 'sidebarFooterBalancedBody'
       | 'tabs' | 'tabGeneral' | 'tabProfiles' | 'tabAccess' | 'tabDiagnostics'
     'dcode': 'settings' | 'language' | 'safeMode' | 'safeModeDetail' | 'recovery' | 'dismiss'
+    'zcode': string
   }
 }
 
@@ -43,6 +54,52 @@ export function apply(ctx: Context): void {
     zh: { settings: '桌面设置', language: 'zh', safeMode: '安全模式', safeModeDetail: '当前使用临时环境。退出安全模式并重启后返回原 Profile，临时数据不会保留。', dismiss: '关闭提示', recovery: '打开恢复助手' },
     en: { settings: 'Desktop settings', language: 'en', safeMode: 'Safe mode', safeModeDetail: 'You are using a temporary environment. Exiting Safe Mode and restarting returns to the original Profile and removes the temporary data.', dismiss: 'Dismiss notice', recovery: 'Open recovery assistant' },
   }), 'DCode settings and recovery labels')
+  ctx.effect(() => {
+    installZcStyles()
+    return installDomPolish(document)
+  }, 'ZCode-style surfaces and shell polish')
+  ctx.effect(() => {
+    const tables = zcLocaleTables()
+    return ctx.locale.register(ZC_LOCALE_NAMESPACE, {
+      zh: { ...tables.zh, language: 'zh' },
+      en: { ...tables.en, language: 'en' },
+    })
+  }, 'ZCode-style surface labels')
+  // The whale logo doubles as the sidebar toggle and the brand row keeps no text.
+  ctx.slots.inject('sidebar.brand.mark', () => ctx.slots.register({
+    name: 'sidebar.brand.mark', locale: 'zcode', priority: -1,
+    inject: () => ({ ctx }),
+  }, ZcBrandMark))
+  ctx.slots.inject('sidebar.brand.name', () => ctx.slots.register({
+    name: 'sidebar.brand.name', locale: 'zcode', priority: -1, inject: () => ({}),
+  }, ZcBrandName))
+  // ZCode-style composer controls: the model selector and the permission mode selector.
+  ctx.slots.inject('conversation.input.model', () => {
+    const language = () => ctx.locale.bind('zcode')('language')
+    return registerWithInjectedProps(ctx, { name: 'conversation.input.model', locale: 'zcode', priority: -1 },
+      sessionId => ({
+        language: language(),
+        directory: sessionId === undefined ? undefined : safeDirectoryFor(ctx, sessionId),
+        available: sessionId !== undefined,
+        load: () => { if (sessionId !== undefined) void safeDirectoryFor(ctx, sessionId).load().catch(() => {}) },
+        select: (selection: { provider: string; model: string; reasoningEffort?: string }) =>
+          sessionId === undefined ? Promise.resolve() : safeDirectoryFor(ctx, sessionId).select(selection),
+        openManageModels: () => { openSettingsSection(ctx, 'models') },
+      }),
+      ZcModelSelector as unknown as (props: never) => React.ReactElement)
+  })
+  ctx.slots.inject('conversation.input.permission', () => registerWithInjectedProps(ctx,
+    { name: 'conversation.input.permission', locale: 'zcode', priority: -1 },
+    () => ({ ctx, language: ctx.locale.bind('zcode')('language') }),
+    ZcPermissionModes as unknown as (props: never) => React.ReactElement))
+  // The frameless shell: window controls and the collapsed-state actions at the page top-right.
+  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay', id: 'dcode-window-chrome', order: 5, locale: 'zcode',
+    inject: () => ({
+      ctx, language: ctx.locale.bind('zcode')('language'),
+      command: (value: { type: 'window'; action: 'minimize' | 'maximize' | 'close' }) => window.dcode?.command(value) ?? Promise.resolve(),
+    }),
+  }, ZcWindowChrome))
   ctx.effect(() => installDesktopSettingsStyles('dcode-desktop'), 'Shared Desktop settings styles')
   ctx.effect(installPluginControlsStyles, 'Plugin controls and permission dialog styles')
   if (installOfficialComputerUseStyles) ctx.effect(installOfficialComputerUseStyles, 'Official Computer Use row styles')
@@ -85,6 +142,13 @@ export function apply(ctx: Context): void {
     ctx.slots.inject('settings.action', () => ctx.slots.register({
       name: 'settings.action', id: 'desktop-native-actions', order: 1, locale: 'dcode', inject: () => ({ adapter }),
     }, SettingsActions))
+    // The model management page replaces the shipped `models` section with the ZCode-style
+    // navigation/detail layout (provider cards, API keys, models.dev import).
+    ctx.slots.inject('settings.section', () => ctx.slots.register({
+      name: 'settings.section', id: 'models', order: 10, locale: 'zcode', priority: -1,
+      label: () => ctx.locale.bind('zcode')('zc.models.nav'),
+      inject: () => ({ ctx, language: ctx.locale.bind('zcode')('language'), openSettings: () => undefined }),
+    }, ZcModelManagement))
     ctx.slots.inject('shell.overlay', () => ctx.slots.register({
       name: 'shell.overlay', id: 'dcode-settings-requests', order: 90, locale: 'dcode',
     }, SettingsRequests))
