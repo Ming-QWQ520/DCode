@@ -1,68 +1,102 @@
 /**
  * ZCode-inspired design tokens for the DCode client surfaces: one injected stylesheet maps the
  * official `--dsw-*` aliases onto the component classes below, so both themes follow the shell.
+ * Portalled layers (popovers, confirm masks) repeat the token block because they attach to the
+ * document body, outside every `.zcRoot` scope.
  */
 
 export const ZC_STYLE_ID = 'dcode-zcode-styles'
 
+const TOKENS = '--zc-radius:8px;--zc-radius-lg:12px;--zc-border:var(--dsw-alias-border-l2);--zc-surface:var(--dsw-alias-bg-module-platform);--zc-card:var(--dsw-alias-bg-base);--zc-hover:var(--dsw-alias-interactive-bg-hover);--zc-label:var(--dsw-alias-label-primary);--zc-label-subtle:var(--dsw-alias-label-secondary);--zc-label-faint:var(--dsw-alias-label-caption);--zc-primary:var(--dsw-alias-state-business-primary,var(--ds-color-primary,#4c6ef5));--zc-danger:#e03131;--zc-success:#2f9e44'
+
 const CSS = `
-.zcRoot{--zc-radius:10px;--zc-radius-lg:12px;--zc-border:var(--dsw-alias-border-l2);--zc-surface:var(--dsw-alias-bg-module-platform);--zc-card:var(--dsw-alias-bg-base);--zc-hover:var(--dsw-alias-interactive-bg-hover);--zc-label:var(--dsw-alias-label-primary);--zc-label-subtle:var(--dsw-alias-label-secondary);--zc-label-faint:var(--dsw-alias-label-caption);--zc-primary:var(--dsw-alias-state-business-primary,var(--ds-color-primary,#4c6ef5));--zc-danger:var(--dsw-alias-state-danger,#e03131);--zc-success:#2f9e44;color:var(--zc-label);font-size:13px;line-height:20px}
+.zcRoot{${TOKENS};color:var(--zc-label);font-size:13px;line-height:20px}
 .zcRoot *,.zcRoot *::before,.zcRoot *::after{box-sizing:border-box}
-.zcPanel{border:1px solid var(--zc-border);border-radius:var(--zc-radius-lg);background:var(--zc-card);display:grid;grid-template-columns:224px minmax(0,1fr);min-height:420px;overflow:hidden}
+.zcPopover,.zcConfirmMask{${TOKENS};color:var(--zc-label);font-size:13px;line-height:20px}
+.zcPopover *,.zcConfirmMask *{box-sizing:border-box}
+
+/* Page frame of the model management section. */
+.zcPageHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.zcPageHeadText{min-width:0}
+.zcPageTitle{font-size:18px;font-weight:600;line-height:26px;margin:0 0 4px}
+.zcPageHeadActions{display:flex;gap:8px;flex:none}
+.zcIntro{color:var(--zc-label-subtle);margin:0}
+.zcPanel{border:1px solid var(--zc-border);border-radius:var(--zc-radius-lg);background:var(--zc-card);display:grid;grid-template-columns:232px minmax(0,1fr);min-height:420px;overflow:hidden}
 .zcPanelNav{border-right:1px solid var(--zc-border);padding:8px;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .zcPanelDetail{padding:16px;overflow:auto}
-@media (max-width:767px){.zcPanel{grid-template-columns:56px minmax(0,1fr)}.zcPanelNav .zcNavLabel,.zcPanelNav .zcNavGroup{display:none}}
+@media (max-width:767px){.zcPanel{grid-template-columns:56px minmax(0,1fr)}.zcPanelNav .zcNavLabel,.zcPanelNav .zcNavGroup,.zcPanelNav .zcNavEmpty{display:none}}
 .zcNavGroup{font-size:12px;font-weight:600;color:var(--zc-label-faint);padding:10px 8px 4px}
-.zcNavItem{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border-radius:var(--zc-radius);border:1px solid transparent;background:none;color:var(--zc-label);font:inherit;cursor:pointer;text-align:left}
+.zcNavEmpty{padding:8px;color:var(--zc-label-faint);font-size:12px}
+.zcNavItem{display:flex;align-items:center;gap:8px;width:100%;height:34px;padding:0 8px;border-radius:var(--zc-radius);border:1px solid transparent;background:none;color:var(--zc-label);font:inherit;cursor:pointer;text-align:left}
 .zcNavItem:hover{border-color:color-mix(in oklab,var(--zc-border) 60%,transparent)}
 .zcNavItem[data-selected=true]{border-color:var(--zc-border);background:var(--zc-surface)}
-.zcNavLogo{width:16px;height:16px;border-radius:5px;background:var(--zc-primary);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex:none;text-transform:uppercase}
-.zcNavLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.zcDot{width:8px;height:8px;border-radius:999px;flex:none;margin-left:auto}
+.zcNavLabel{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zcDot{width:8px;height:8px;border-radius:999px;flex:none}
 .zcDot[data-state=ready]{background:var(--zc-success)}
 .zcDot[data-state=warn]{background:#e8b30e}
 .zcDot[data-state=off]{background:var(--zc-label-faint)}
-.zcHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.zcHeaderTitle{display:flex;align-items:center;gap:10px;min-width:0}
-.zcName{font-size:15px;font-weight:600;margin:0}
-.zcIntro{color:var(--zc-label-subtle);margin:0 0 12px}
-.zcButton{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--zc-radius);border:1px solid var(--zc-border);background:var(--zc-surface);color:var(--zc-label);font:inherit;cursor:pointer;white-space:nowrap}
+.zcDetailHead{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:16px}
+.zcName{font-size:15px;font-weight:600;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zcProviderDot{width:18px;height:18px;border-radius:5px;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex:none;text-transform:uppercase}
+.zcProviderDotLg{width:28px;height:28px;border-radius:8px;font-size:13px}
+.zcButton{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--zc-radius);border:1px solid var(--zc-border);background:var(--zc-surface);color:var(--zc-label);font:inherit;cursor:pointer;white-space:nowrap}
 .zcButton:hover:not(:disabled){background:var(--zc-hover)}
 .zcButton:disabled{opacity:.5;cursor:default}
 .zcButton[data-variant=primary]{background:var(--zc-primary);border-color:transparent;color:#fff}
 .zcButton[data-variant=ghost]{border-color:transparent;background:none}
 .zcButton[data-variant=danger]{color:var(--zc-danger)}
-.zcGroup{border:1px solid var(--zc-border);border-radius:var(--zc-radius);background:var(--zc-card);margin-bottom:12px;overflow:hidden}
+.zcGroup{border:1px solid var(--zc-border);border-radius:var(--zc-radius-lg);background:var(--zc-card);margin-bottom:12px;overflow:hidden}
 .zcGroupHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--zc-border)}
 .zcGroupTitle{font-size:13px;font-weight:600;margin:0}
+.zcGroupHint{color:var(--zc-label-subtle);font-size:12px;margin:8px 12px}
 .zcFieldRow{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--zc-border)}
 .zcFieldRow:last-child{border-bottom:none}
 .zcFieldLabel{color:var(--zc-label-subtle);width:120px;flex:none}
 .zcFieldValue{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.zcInput{flex:1;min-width:0;height:30px;padding:0 10px;border-radius:var(--zc-radius);border:1px solid var(--zc-border);background:var(--zc-surface);color:var(--zc-label);font:inherit}
+.zcInput{flex:1;min-width:0;height:32px;padding:0 10px;border-radius:var(--zc-radius);border:1px solid var(--zc-border);background:var(--zc-surface);color:var(--zc-label);font:inherit}
 .zcInput:focus-visible{outline:2px solid var(--zc-primary);outline-offset:-1px}
 .zcModelRow{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--zc-border)}
 .zcModelRow:last-child{border-bottom:none}
-.zcModelId{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.zcBadge{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;border:1px solid var(--zc-border);background:var(--zc-surface);color:var(--zc-label-subtle);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+.zcModelName{flex:none;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zcModelId{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--zc-label-subtle);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.zcBadge{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;border:1px solid var(--zc-border);background:var(--zc-surface);color:var(--zc-label-subtle);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;flex:none}
 .zcBadge[data-tone=primary]{border-color:transparent;background:var(--zc-primary);color:#fff}
 .zcBadge[data-tone=success]{color:var(--zc-success)}
 .zcEmpty{padding:24px 12px;text-align:center;color:var(--zc-label-faint);border:1px dashed var(--zc-border);border-radius:var(--zc-radius)}
 .zcNotice{margin:0 0 12px;padding:8px 12px;border-radius:var(--zc-radius);border:1px solid color-mix(in oklab,var(--zc-danger) 30%,transparent);background:color-mix(in oklab,var(--zc-danger) 10%,transparent);color:var(--zc-label)}
-.zcPopover{position:fixed;z-index:70;width:288px;max-height:min(420px,calc(100vh - 96px));display:flex;flex-direction:column;border:1px solid var(--zc-border);border-radius:var(--zc-radius-lg);background:var(--zc-card);box-shadow:0 12px 40px rgb(0 0 0 / 24%);overflow:hidden;color:var(--zc-label)}
-.zcPopoverSearch{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--zc-border)}
-.zcPopoverList{overflow:auto;padding:4px}
+
+/* Composer pills (model selector, permission modes) live inside the docked composer. */
+.zcPill{display:inline-flex;align-items:center;gap:4px;height:28px;max-width:240px;padding:0 6px 0 10px;border:none;border-radius:var(--dsw-radius-sm,8px);background:none;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer}
+.zcPill:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.zcPill:disabled{color:var(--dsw-alias-label-caption);cursor:default}
+.zcPillLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.zcPillChevron{flex:none;opacity:.7}
+
+/* Body-portalled popovers: the docked composer contains its content, so fixed layers attach
+   to the document root with their own token scope. */
+.zcPopover{position:fixed;z-index:1000;width:300px;max-height:min(430px,calc(100vh - 48px));display:flex;flex-direction:column;border:1px solid var(--zc-border);border-radius:var(--zc-radius-lg);background:var(--zc-card);box-shadow:0 8px 30px rgb(0 0 0 / 28%);overflow:hidden}
+.zcPopoverSearch{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--zc-border);color:var(--zc-label-faint);flex:none}
+.zcPopoverInput{flex:1;min-width:0;height:24px;border:none;background:transparent;color:var(--zc-label);font:inherit;outline:none}
+.zcPopoverInput::placeholder{color:var(--zc-label-faint)}
+.zcPopoverList{overflow:auto;padding:6px;min-height:44px}
 .zcPopoverItem{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 8px;border:none;border-radius:var(--zc-radius);background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .zcPopoverItem:hover,.zcPopoverItem:focus-visible{background:var(--zc-hover)}
 .zcPopoverItem[aria-selected=true]{background:var(--zc-surface)}
+.zcPopoverItem:disabled{opacity:.5;cursor:default}
 .zcPopoverItemLabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.zcPopoverGroup{font-size:11px;font-weight:600;color:var(--zc-label-faint);padding:8px 8px 2px;text-transform:uppercase;letter-spacing:.04em}
-.zcPopoverFooter{border-top:1px solid var(--zc-border);padding:4px}
+.zcPopoverGroup{font-size:11px;font-weight:600;color:var(--zc-label-faint);padding:8px 8px 2px}
+.zcCheck,.zcCheckPlaceholder{flex:none;width:16px;height:16px;display:inline-flex;color:var(--zc-primary)}
+.zcPopoverEfforts{border-top:1px solid var(--zc-border);padding:8px 12px;flex:none}
+.zcPopoverEffortsLabel{display:block;font-size:11px;font-weight:600;color:var(--zc-label-faint);margin-bottom:6px}
+.zcPopoverEffortsRow{display:flex;gap:6px;flex-wrap:wrap}
+.zcChip{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--zc-border);background:var(--zc-surface);color:var(--zc-label-subtle);font:inherit;font-size:12px;cursor:pointer}
+.zcChip:hover:not(:disabled){background:var(--zc-hover)}
+.zcChip[aria-pressed=true]{border-color:transparent;background:var(--zc-primary);color:#fff}
+.zcChip:disabled{opacity:.5;cursor:default}
+.zcPopoverFooter{border-top:1px solid var(--zc-border);padding:4px;flex:none}
 .zcPopoverFooter .zcPopoverItem{width:100%;min-height:34px}
-.zcTrigger{display:inline-flex;align-items:center;gap:4px;height:28px;max-width:360px;padding:0 6px 0 8px;border:none;border-radius:var(--zc-radius);background:none;color:var(--zc-label-subtle);font-size:13px;cursor:pointer}
-.zcTrigger:hover:not(:disabled){background:var(--zc-hover)}
-.zcTrigger:disabled{color:var(--zc-label-faint);cursor:default}
-.zcTriggerLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* Permission modes (also portalled). */
 .zcModeRow{display:flex;align-items:flex-start;gap:10px;width:100%;padding:8px;border:none;border-radius:var(--zc-radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .zcModeRow:hover:not(:disabled){background:var(--zc-hover)}
 .zcModeRow[aria-checked=true]{background:var(--zc-surface)}
@@ -71,24 +105,40 @@ const CSS = `
 .zcModeRow[aria-checked=true] .zcModeRadio{border-color:var(--zc-primary);background:var(--zc-primary)}
 .zcModeName{font-weight:600;display:flex;align-items:center;gap:6px}
 .zcModeBody{color:var(--zc-label-subtle);margin:2px 0 0}
-.zcConfirmMask{position:fixed;inset:0;z-index:80;background:rgb(0 0 0 / 40%);display:flex;align-items:center;justify-content:center;padding:24px}
+.zcConfirmMask{position:fixed;inset:0;z-index:1100;background:rgb(0 0 0 / 40%);display:flex;align-items:center;justify-content:center;padding:24px}
 .zcConfirm{width:min(440px,100%);border:1px solid var(--zc-border);border-radius:var(--zc-radius-lg);background:var(--zc-card);padding:16px;box-shadow:0 12px 40px rgb(0 0 0 / 24%)}
 .zcConfirm h3{margin:0 0 8px;font-size:14px}
 .zcConfirm p{color:var(--zc-label-subtle);margin:0 0 12px}
 .zcConfirm label{display:flex;gap:8px;align-items:flex-start;color:var(--zc-label-subtle);margin:0 0 12px;cursor:pointer}
 .zcConfirmActions{display:flex;justify-content:flex-end;gap:8px}
-.zcBrandToggle{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:none;border-radius:var(--zc-radius);background:none;color:inherit;cursor:pointer}
-.zcBrandToggle:hover,.zcBrandToggle:focus-visible{background:var(--zc-hover)}
+
+/* Brand: the whale doubles as the collapse toggle in the expanded row; the collapsed rail
+   renders the plain logo inside the official toggle button. */
+.zcBrandToggle{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:none;border-radius:var(--dsw-radius-sm,8px);background:none;color:inherit;cursor:pointer}
+.zcBrandToggle:hover,.zcBrandToggle:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}
 .zcBrandLogo,.zcBrandChevron{display:inline-flex;align-items:center;justify-content:center}
 .zcBrandChevron{display:none}
 .zcBrandToggle:hover .zcBrandLogo,.zcBrandToggle:focus-visible .zcBrandLogo{display:none}
 .zcBrandToggle:hover .zcBrandChevron,.zcBrandToggle:focus-visible .zcBrandChevron{display:inline-flex}
-.zcChrome{position:fixed;top:8px;right:8px;z-index:60;display:flex;align-items:center;gap:2px;-webkit-app-region:no-drag;app-region:no-drag}
-.zcChromeButton{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:none;border-radius:var(--zc-radius);background:transparent;color:var(--zc-label-subtle);cursor:pointer}
-.zcChromeButton:hover{background:var(--zc-hover);color:var(--zc-label)}
-.zcChromeSpacer{width:135px;flex:none;pointer-events:none}
+.zcBrandName{font-size:17px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-primary);white-space:nowrap}
+
+/* Self-made caption (Windows and Linux): ZCode's cluster at the page's top-right. */
+.zcChrome{position:fixed;top:0;right:0;z-index:60;height:40px;display:flex;align-items:center;gap:2px;padding:0 4px;-webkit-app-region:no-drag;app-region:no-drag}
+.zcChromeButton{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.zcChromeButton:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.zcChromeButton:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}
+.zcChromeClose:hover{background:#e03131;color:#fff}
 .zcDragStrip{position:fixed;top:0;left:0;right:0;height:4px;z-index:59;-webkit-app-region:drag;app-region:drag}
-html[data-platform="linux"] [aria-label="打开右侧边栏"],html[data-platform="linux"] [aria-label="Open right sidebar"],html[data-platform="linux"] [aria-label="收起右侧边栏"],html[data-platform="linux"] [aria-label="Collapse right sidebar"]{margin-right:110px}
+/* The page-drawn caption keeps the frame's own conventions on the frameless platforms: overlays
+   and dialogs clear the 40px caption band, and full-page panels (Plugins, Tasks) pad their
+   headers below it exactly as the shipped layout does for the macOS strip. */
+html[data-platform="win32"],html[data-platform="linux"]{--dsh-frame-chrome-top:40px;--dsh-frame-overlay-top:68px}
+html[data-platform="win32"] [data-plugin-panel] [data-window-drag],
+html[data-platform="linux"] [data-plugin-panel] [data-window-drag]{padding-top:40px}
+html[data-platform="win32"] [data-testid="task-manager-page"] > div > div > div > :first-child,
+html[data-platform="linux"] [data-testid="task-manager-page"] > div > div > div > :first-child{padding-top:40px}
+html[data-platform="linux"] [aria-label="打开右侧边栏"],html[data-platform="linux"] [aria-label="Open right sidebar"],html[data-platform="linux"] [aria-label="收起右侧边栏"],html[data-platform="linux"] [aria-label="Collapse right sidebar"],
+html[data-platform="win32"] [aria-label="打开右侧边栏"],html[data-platform="win32"] [aria-label="Open right sidebar"],html[data-platform="win32"] [aria-label="收起右侧边栏"],html[data-platform="win32"] [aria-label="Collapse right sidebar"]{margin-right:116px}
 `
 
 /** Install the shared stylesheet once per document. */

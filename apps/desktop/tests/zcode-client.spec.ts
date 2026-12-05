@@ -39,7 +39,7 @@ describe('dom polish', () => {
     expect(host.querySelectorAll('[role="menuitem"]')).toHaveLength(2)
   })
 
-  it('hides the shipped sidebar toggle but keeps the leading-seat opener', () => {
+  it('hides the shipped sidebar toggle while expanded but keeps the leading-seat opener', () => {
     const host = fixture(`
       <button aria-label="收起侧边栏">toggle</button>
       <button aria-label="新建会话">new</button>
@@ -48,6 +48,19 @@ describe('dom polish', () => {
     expect(host.querySelector<HTMLElement>('[aria-label="收起侧边栏"]')?.style.display).toBe('none')
     expect(host.querySelector<HTMLElement>('[aria-label="新建会话"]')?.style.display).toBe('')
     expect(host.querySelector<HTMLElement>('[data-sidebar-opener] button')?.style.display).toBe('')
+  })
+
+  it('keeps the rail toggle visible when the sidebar is collapsed and restores a hidden one', () => {
+    const host = fixture(`
+      <div data-sidebar-collapsed="true">
+        <button aria-label="收起侧边栏" data-dcode-hidden="true" style="display: none">rail</button>
+      </div>
+      <button aria-label="打开侧边栏">outside</button>`)
+    expect(hideSidebarToggles(host)).toBe(2)
+    const rail = host.querySelector<HTMLElement>('[aria-label="收起侧边栏"]')
+    expect(rail?.style.display).toBe('')
+    expect(rail?.dataset.dcodeHidden).toBeUndefined()
+    expect(host.querySelector<HTMLElement>('[aria-label="打开侧边栏"]')?.style.display).toBe('none')
   })
 
   it('keeps the desktop settings page inside its own surface', () => {

@@ -7,7 +7,7 @@ import { access, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { freemem, totalmem } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { app, BrowserWindow, clipboard, crashReporter, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, safeStorage, screen, session, shell, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, clipboard, crashReporter, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, safeStorage, screen, session, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
 import { appRequestHeaders, forwardWebRequest, serveWebDocument } from './web-document.ts'
 import { installAppDownloads } from './app-downloads.ts'
 import { installDesktopFileDrag, installFileActions, liveshareOwnerLogin } from './upstream-family.ts'
@@ -15,7 +15,6 @@ import { claimDesktopSingleInstance } from './single-instance.ts'
 import { NEXT_PACKAGE, DcodeProfiles, parseFeatures, profileName } from './profiles.ts'
 import { APP_URL, IPC, SHELL_URL } from '@dcode/ipc-carrier/ipc'
 import { clientDiagnosticRecord, parseClientDiagnostic } from './client-diagnostic.ts'
-import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 import { preferredDesktopLocale, resolveDesktopLocale, roleApplicationMenuTemplate } from './menu-locale.ts'
 import { NativeLocaleStore } from './native-locale.ts'
 import { DcodeDesktopRuntime } from './desktop-runtime.ts'
@@ -359,15 +358,6 @@ function show(window: BrowserWindow): void {
   if (window.isMinimized()) window.restore()
   window.show(); window.focus()
 }
-/**
- * Windows caption buttons never paint a fill of their own. Upstream fills them with the sidebar
- * color, which matches only the official caption band: full-window surfaces such as the official
- * onboarding and Platform sign-in pages paint that strip in the base background, leaving the
- * buttons a different shade. Transparent buttons show whatever the page paints beneath them, and
- * Electron derives their hover and press tint from the native theme rather than from this fill.
- */
-const WINDOWS_CAPTION_FILL = '#00000000'
-
 const MAIN_WINDOW_WIDTH = 1280
 const MAIN_WINDOW_HEIGHT = 840
 const MAIN_WINDOW_MIN_WIDTH = 800
@@ -421,12 +411,13 @@ function createWindow(preload: string, primary = false): BrowserWindow {
     ...(process.platform === 'win32' && primary ? {
       // Match the official initial canvas before the renderer paints its theme.
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1c' : '#f9fafb',
+      // Fully frameless like ZCode: no native caption buttons at all — the client draws its
+      // own minimize/maximize/close cluster at the page's top-right, which also keeps the
+      // official rightbar toggle underneath clickable (a native overlay would swallow it).
       titleBarStyle: 'hidden' as const,
-      titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT, color: WINDOWS_CAPTION_FILL,
-        symbolColor: nativeTheme.shouldUseDarkColors ? '#f9fafb' : '#0f1115' },
     } : {}),
-    // Linux draws its caption in the page: the frameless window keeps the client's window
-    // controls and drag strip at the top-right instead of a native title bar.
+    // Windows and Linux draw their caption in the page: the frameless window keeps the client's
+    // window controls and drag strip at the top-right instead of a native title bar.
     ...(process.platform === 'linux' && primary ? { frame: false } : {}),
     ...(process.platform === 'darwin' ? {
       ...(primary ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 18 } } : {}),
@@ -1520,40 +1511,12 @@ async function main(): Promise<void> {
     }
   }
   native.createTray()
+  // Windows draws its whole caption in the page (window controls at the top-right, no
+  // menubar), so the shell keeps no native application menu there; the right-click
+  // context menu still carries the localized editing actions.
   Menu.setApplicationMenu(process.platform === 'win32' ? null : Menu.buildFromTemplate(
     roleApplicationMenuTemplate(native.items(), windowsLanguage),
   ))
-  if (process.platform === 'win32') {
-    ipcMain.handle(IPC.windowsMenu, (event, name: unknown, x: unknown, y: unknown) => {
-      assertSender(event, mainWindow, APP_URL)
-      if ((name !== 'application' && name !== 'edit') || typeof x !== 'number' || typeof y !== 'number'
-        || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > 100_000 || y > 100_000) throw new Error('Invalid native menu request')
-      const window = mainWindow!
-      const messages = resolveDesktopLocale(windowsLanguage).messages
-      const editItem = (label: string, keyCode: string, modifiers: Array<'control'>, accelerator?: string): MenuItemConstructorOptions => ({
-        label, accelerator, click: () => {
-          window.webContents.focus()
-          desktopShortcuts!.sendEditingKey(keyCode, modifiers)
-        },
-      })
-      const items: MenuItemConstructorOptions[] = name === 'application' ? native.items() : [
-        editItem(messages.undo, 'Z', ['control'], 'Ctrl+Z'), editItem(messages.redo, 'Y', ['control'], 'Ctrl+Y'),
-        { type: 'separator' }, editItem(messages.cut, 'X', ['control'], 'Ctrl+X'), editItem(messages.copy, 'C', ['control'], 'Ctrl+C'),
-        editItem(messages.paste, 'V', ['control'], 'Ctrl+V'), editItem(messages.delete, 'Delete', []),
-        { type: 'separator' }, editItem(messages.selectAll, 'A', ['control'], 'Ctrl+A'),
-      ]
-      const zoom = window.webContents.getZoomFactor()
-      return new Promise<void>(resolvePopup => { Menu.buildFromTemplate(items).popup({ window, x: Math.round(x * zoom), y: Math.round(y * zoom), callback: resolvePopup }) })
-    })
-    ipcMain.on(IPC.windowsAppearance, (event, language: unknown, sidebarFill: unknown, symbolColor: unknown) => {
-      try { assertSender(event, mainWindow, APP_URL) } catch { return }
-      // Caption paint can run before the official locale service initializes;
-      // IPC.locale is the only renderer authority for the application language.
-      // The recorded upstream preload still reports its sidebar fill; see WINDOWS_CAPTION_FILL.
-      const validColor = (value: unknown): value is string => typeof value === 'string' && /^(?:#[\da-f]{3,8}|rgba?\([\d.,%\s]+\))$/iu.test(value)
-      if (validColor(symbolColor)) mainWindow!.setTitleBarOverlay({ color: WINDOWS_CAPTION_FILL, symbolColor })
-    })
-  }
   if (runtime.recoveryMode) openControls('recovery')
   else if (onboarding) openControls('onboarding')
   else { void runtime.start().catch(() => {}); openMain() }

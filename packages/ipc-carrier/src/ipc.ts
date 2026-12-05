@@ -12,7 +12,7 @@ export const IPC = {
   permissionQuery: 'dcode:permission-query', permissionRequest: 'dcode:permission-request', permissionSettings: 'dcode:permission-settings',
   material: 'dcode:material',
   locale: 'dcode:locale', localeRead: 'dcode:locale-read',
-  nativeThemeSet: 'dcode:native-theme-set', windowsAppearance: 'dcode:windows-appearance', windowsMenu: 'dcode:windows-menu',
+  nativeThemeSet: 'dcode:native-theme-set',
 } as const
 export const APP_URL = 'dcode://app/'
 export const SHELL_URL = 'dcode://shell/index.html'

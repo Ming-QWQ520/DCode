@@ -74,19 +74,32 @@ export function apply(ctx: Context): void {
     name: 'sidebar.brand.name', locale: 'zcode', priority: -1, inject: () => ({}),
   }, ZcBrandName))
   // ZCode-style composer controls: the model selector and the permission mode selector.
-  ctx.slots.inject('conversation.input.model', () => {
-    const language = () => ctx.locale.bind('zcode')('language')
-    return registerWithInjectedProps(ctx, { name: 'conversation.input.model', locale: 'zcode', priority: -1 },
-      sessionId => ({
-        language: language(),
-        directory: sessionId === undefined ? undefined : safeDirectoryFor(ctx, sessionId),
-        available: sessionId !== undefined,
-        load: () => { if (sessionId !== undefined) void safeDirectoryFor(ctx, sessionId).load().catch(() => {}) },
-        select: (selection: { provider: string; model: string; reasoningEffort?: string }) =>
-          sessionId === undefined ? Promise.resolve() : safeDirectoryFor(ctx, sessionId).select(selection),
-        openManageModels: () => { openSettingsSection(ctx, 'models') },
-      }),
-      ZcModelSelector as unknown as (props: never) => React.ReactElement)
+  // The selector waits for the official model-selection service exactly like its shipped
+  // occupant: registering before the service exists would resolve the session directory
+  // against nothing, crash the inject face, and the slot machinery retires the entry —
+  // permanently abdicating the seat to the official selector for the whole session.
+  ctx.inject(['slots', 'modelDirectories'], scope => {
+    scope.slots.inject('conversation.input.model', () => {
+      const language = () => ctx.locale.bind('zcode')('language')
+      const dispose = registerWithInjectedProps(scope, { name: 'conversation.input.model', locale: 'zcode', priority: -1 },
+        sessionId => {
+          // The face must stay total: any throw here is an occupant crash, and single-slot
+          // crashes abdicate the entry. An unresolvable directory degrades to unavailable.
+          let directory: ReturnType<typeof safeDirectoryFor> | undefined
+          try { directory = sessionId === undefined ? undefined : safeDirectoryFor(ctx, sessionId) } catch { directory = undefined }
+          return {
+            language: language(),
+            directory,
+            available: sessionId !== undefined && directory !== undefined,
+            load: () => { if (directory !== undefined) void directory.load().catch(() => {}) },
+            select: (selection: { provider: string; model: string; reasoningEffort?: string }) =>
+              directory === undefined ? Promise.resolve() : directory.select(selection),
+            openManageModels: () => { openSettingsSection(ctx, 'models') },
+          }
+        },
+        ZcModelSelector as unknown as (props: never) => React.ReactElement)
+      return dispose
+    })
   })
   ctx.slots.inject('conversation.input.permission', () => registerWithInjectedProps(ctx,
     { name: 'conversation.input.permission', locale: 'zcode', priority: -1 },

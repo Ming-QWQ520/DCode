@@ -4,7 +4,6 @@ import { IPC } from '@dcode/ipc-carrier/ipc'
 import { PLATFORM_IPC } from '@dcode/ipc-carrier/platform'
 import { markDocumentPlatform } from './preload-platform.ts'
 import { syncNativeTheme } from './preload-theme.ts'
-import { syncWindowsAppearance } from './preload-windows.ts'
 import { syncWindowMaterial } from './preload-material.ts'
 import { syncNativeLocale } from './preload-locale.ts'
 import { permissionBridge } from './preload-permissions.ts'
@@ -19,7 +18,6 @@ if (location.protocol === 'dcode:' && location.hostname === 'app') {
   markDocumentPlatform()
   syncNativeTheme()
   syncNativeLocale()
-  syncWindowsAppearance()
   syncWindowMaterial()
   contextBridge.exposeInMainWorld('dshOnboarding', {
     setActive: (active: boolean) => { void ipcRenderer.invoke('dcode:setup-onboarding', { action: 'active', active }).catch(() => {}) },

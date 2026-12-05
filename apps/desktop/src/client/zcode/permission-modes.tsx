@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Context } from '@deepseek-ai/cordis'
 import { zcTranslate } from './locale.ts'
 import { zcConfigForms, type ZcDescribeFace } from './services.ts'
@@ -99,6 +100,22 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
     else setState(current => ({ ...current, status: 'ready', current: preset, error: null }))
   }
 
+  // The docked composer contains its content, so both portalled layers attach to the body.
+  useEffect(() => {
+    if (!open && !confirming) return
+    const onPointerDown = (event: PointerEvent): void => {
+      if (event.target instanceof Element && !event.target.closest('.zcPopover') && !event.target.closest('.zcPill')
+        && !event.target.closest('.zcConfirm')) setOpen(false)
+    }
+    const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') { setConfirming(false); setOpen(false) } }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [open, confirming])
+
   const pick = (mode: typeof MODE_PRESETS[number]): void => {
     if (mode.risky && mode.preset !== state.current) { setConfirming(true); setAcknowledged(false); return }
     void apply(mode.preset)
@@ -107,13 +124,21 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
   const currentMode = state.current === undefined ? undefined : modeOfPreset(state.current)
 
   return <>
-    <button ref={triggerRef} type="button" className="zcTrigger" disabled={locked || state.status === 'unavailable'}
+    <button ref={triggerRef} type="button" className="zcPill" disabled={locked || state.status === 'unavailable'}
       aria-haspopup="menu" aria-expanded={open} aria-label={zt('zc.permission.title')}
       onClick={() => { setOpen(value => !value) }}>
-      <span className="zcTriggerLabel">{currentMode === undefined ? zt('zc.permission.title') : zt(currentMode.label)}</span>
+      <span className="zcPillLabel">{currentMode === undefined ? zt('zc.permission.title') : zt(currentMode.label)}</span>
+      <svg className="zcPillChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
-    {open && <div className="zcPopover" role="menu" aria-label={zt('zc.permission.title')}
-      style={{ position: 'fixed', top: 36, left: Math.max(8, (triggerRef.current?.getBoundingClientRect().left ?? 8)), width: 300 }}>
+    {open && createPortal(<div className="zcPopover" role="menu" aria-label={zt('zc.permission.title')} style={{ zIndex: 90 }}
+      ref={popover => {
+        if (popover === null || triggerRef.current === null) return
+        const rect = triggerRef.current.getBoundingClientRect()
+        popover.style.position = 'fixed'
+        popover.style.top = '36px'
+        popover.style.width = '300px'
+        popover.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 312))}px`
+      }}>
       <div className="zcPopoverList" role="group">
         {state.status === 'loading' && <div className="zcEmpty" style={{ margin: 8 }}>{zt('zc.permission.loading')}</div>}
         {state.status === 'unavailable' && <div className="zcEmpty" style={{ margin: 8 }}>{zt('zc.permission.unavailable')}</div>}
@@ -129,8 +154,8 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
           </span>
         </button>)}
       </div>
-    </div>}
-    {confirming && <div className="zcConfirmMask" role="presentation">
+    </div>, document.body)}
+    {confirming && createPortal(<div className="zcConfirmMask" role="presentation">
       <div className="zcConfirm" role="dialog" aria-modal="true" aria-label={zt('zc.permission.confirmTitle')}>
         <h3>{zt('zc.permission.confirmTitle')}</h3>
         <p>{zt('zc.permission.confirmRisk')}</p>
@@ -141,6 +166,6 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
             onClick={() => { setConfirming(false); void apply('full-access') }}>{zt('zc.permission.confirmEnable')}</button>
         </div>
       </div>
-    </div>}
+    </div>, document.body)}
   </>
 }

@@ -561,7 +561,7 @@ it('records client failure reports from the main window\'s current document and 
   }
 })
 
-it('keeps the Windows caption buttons transparent so full-window official surfaces show beneath them', async () => {
+it('keeps the Windows shell fully frameless: page-drawn caption, no native overlay and no menubar IPC', async () => {
   const home = mkdtempSync(join(tmpdir(), 'next-windows-caption-'))
   vi.stubEnv('DCODE_HOME', home)
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
@@ -571,15 +571,13 @@ it('keeps the Windows caption buttons transparent so full-window official surfac
     await vi.waitFor(() => expect(fixture.windows).toHaveLength(1))
     const window = fixture.windows[0]
     expect(window.options.backgroundColor).toBe('#1b1b1c')
-    expect(window.options.titleBarOverlay).toEqual({ height: 40, color: '#00000000', symbolColor: '#f9fafb' })
-    const sender = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
-    const appearance = fixture.handlers.get('dcode:windows-appearance')!
-    // The recorded preload reports the language, the sidebar fill and the primary label color.
-    appearance(sender, 'zh-CN', 'rgba(27, 27, 28, 1)', 'rgba(249, 250, 251, 1)')
-    expect(window.setTitleBarOverlay).toHaveBeenCalledWith({ color: '#00000000', symbolColor: 'rgba(249, 250, 251, 1)' })
-    appearance(sender, 'zh-CN', 'rgba(27, 27, 28, 1)', 'red')
-    appearance({ ...sender, senderFrame: { url: 'dcode://app/' } }, 'zh-CN', 'rgba(27, 27, 28, 1)', 'rgba(15, 17, 21, 1)')
-    expect(window.setTitleBarOverlay).toHaveBeenCalledOnce()
+    // ZCode-style caption: the client draws its own controls, so the window keeps no native
+    // overlay (an overlay would also swallow the official rightbar toggle underneath it).
+    expect(window.options.titleBarStyle).toBe('hidden')
+    expect(window.options.titleBarOverlay).toBeUndefined()
+    // The caption menubar IPC channels are gone with the in-page caption.
+    expect(fixture.handlers.has('dcode:windows-menu')).toBe(false)
+    expect(fixture.handlers.has('dcode:windows-appearance')).toBe(false)
   } finally {
     Object.defineProperty(process, 'platform', platform)
     vi.unstubAllEnvs(); rmSync(home, { recursive: true, force: true })

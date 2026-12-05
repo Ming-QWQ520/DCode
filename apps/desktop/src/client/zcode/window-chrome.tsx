@@ -1,11 +1,12 @@
 /**
- * Window chrome for the frameless shell: with the native title bar gone, Windows keeps its
- * overlay caption buttons at the top-right and this cluster sits just left of them; Linux
- * renders its own minimize/maximize/close controls here; when the sidebar is collapsed the
- * new-session and sidebar-toggle buttons join the cluster at the top-right of the page.
+ * Window chrome for the frameless shell. Windows and Linux draw ZCode's self-made caption —
+ * a minimize/maximize/close cluster at the page's top-right with a destructive close hover and
+ * a maximize glyph that follows the window state — over a thin top drag strip; macOS keeps its
+ * native traffic lights and renders nothing here. The collapsed sidebar rail carries the
+ * new-session and sidebar-toggle controls, so this cluster renders window controls only.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { zcTranslate } from './locale.ts'
 
@@ -15,18 +16,37 @@ interface ChromeProps {
   readonly command: (value: { type: 'window'; action: 'minimize' | 'maximize' | 'close' }) => Promise<boolean | void>
 }
 
-const SIDEBAR_COLLAPSED = 'html:has([data-sidebar-collapsed="true"])'
+/** Selector the cluster's collapsed state read; exported for tests. */
+export const COLLAPSED_SELECTOR = 'html:has([data-sidebar-collapsed="true"])'
+
+/** ZCode's maximize glyph: a rounded square. */
+function MaximizeGlyph(): ReactElement {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M17.444 5H6.556C5.696 5 5 5.696 5 6.556V17.444C5 18.304 5.696 19 6.556 19H17.444C18.304 19 19 18.304 19 17.444V6.556C19 5.696 18.304 5 17.444 5Z" />
+  </svg>
+}
+
+/** ZCode's restore glyph: a back square behind a shrinking front square. */
+function RestoreGlyph(): ReactElement {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M9 5H13C16.314 5 19 7.686 19 11V15" />
+    <rect x="5" y="9" width="10" height="10" rx="2" />
+  </svg>
+}
 
 /**
- * The floating top-right cluster. Reads the sidebar state from the layout frame's
- * `data-sidebar-collapsed` attribute, so it follows the official shell without extra services.
+ * The fixed top-right caption cluster. Reads the host platform from the desktop state once the
+ * bridge exists; an ordinary browser tab renders no window chrome at all.
  */
 export function ZcWindowChrome({ ctx, language, command }: ChromeProps) {
+  void ctx // The cluster is command-driven; the context stays for future services.
   const zt = zcTranslate(language)
-  const [collapsed, setCollapsed] = useState(false)
   // Only the Desktop shell has the bridge; an ordinary browser tab renders no window chrome.
   // The desktop state is authoritative once it loads.
   const [hostPlatform, setHostPlatform] = useState<'darwin' | 'win32' | 'linux' | null>(null)
+  // The maximize/restore glyph follows the window: every successful toggle flips it. Windows'
+  // own shortcuts (Win+Up) are not observable here, so the glyph only tracks DCode's toggles.
+  const [maximized, setMaximized] = useState(false)
   useEffect(() => {
     if (window.dcode === undefined) return
     let disposed = false
@@ -37,56 +57,29 @@ export function ZcWindowChrome({ ctx, language, command }: ChromeProps) {
     }).catch(() => {})
     return () => { disposed = true }
   }, [])
-  const frameless = hostPlatform === 'linux'
-  const linux = frameless
+  // Windows and Linux share the self-made caption; macOS keeps its native traffic lights.
+  const frameless = hostPlatform === 'linux' || hostPlatform === 'win32'
 
-  useEffect(() => {
-    const read = (): void => { setCollapsed(document.querySelector('[data-sidebar-collapsed="true"]') !== null) }
-    read()
-    // The collapsed flag lives on the layout frame deep inside the document; a filtered
-    // subtree observer follows every toggle without watching unrelated mutations.
-    const observer = new MutationObserver(read)
-    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-sidebar-collapsed'] })
-    return () => { observer.disconnect() }
-  }, [])
-
-  const toggleSidebar = (): void => {
-    try { ctx.layout.toggleSidebar() } catch { /* The shell is not mounted yet. */ }
-  }
-  const startSession = (): void => {
-    const navigation = (ctx as unknown as { navigation?: { startSession(): void } }).navigation
-    if (navigation !== undefined) { navigation.startSession(); return }
-    // The official new-session shortcut stays the fallback when the navigation service is absent.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', ctrlKey: true, metaKey: true, bubbles: true }))
+  const run = (action: 'minimize' | 'maximize' | 'close'): void => {
+    void command({ type: 'window', action }).then(() => { if (action === 'maximize') setMaximized(value => !value) }).catch(() => {})
   }
 
-  if (hostPlatform === null) return null
+  if (hostPlatform === null || !frameless) return null
   return <>
-    {frameless && <div className="zcDragStrip" aria-hidden="true" />}
-    <div className="zcChrome" data-dcode-chrome="">
-      {collapsed && <>
-        <button type="button" className="zcChromeButton" aria-label={zt('zc.chrome.newSession')} title={zt('zc.chrome.newSession')} onClick={startSession}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
-        </button>
-        <button type="button" className="zcChromeButton" aria-label={zt('zc.brand.toggle')} title={zt('zc.brand.toggle')} onClick={toggleSidebar}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg>
-        </button>
-      </>}
-      {linux && <>
-        <button type="button" className="zcChromeButton" aria-label={zt('zc.chrome.minimize')} title={zt('zc.chrome.minimize')} onClick={() => { void command({ type: 'window', action: 'minimize' }) }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14" /></svg>
-        </button>
-        <button type="button" className="zcChromeButton" aria-label={zt('zc.chrome.maximize')} title={zt('zc.chrome.maximize')} onClick={() => { void command({ type: 'window', action: 'maximize' }) }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect width="12" height="12" x="6" y="6" rx="1" /></svg>
-        </button>
-        <button type="button" className="zcChromeButton" aria-label={zt('zc.chrome.close')} title={zt('zc.chrome.close')} onClick={() => { void command({ type: 'window', action: 'close' }) }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12" /><path d="M18 6L6 18" /></svg>
-        </button>
-      </>}
-      {hostPlatform === 'win32' && <span className="zcChromeSpacer" aria-hidden="true" />}
+    <div className="zcDragStrip" aria-hidden="true" />
+    <div className="zcChrome" data-dcode-chrome="" data-testid="desktop-window-controls">
+      <button type="button" className="zcChromeButton" data-window-control="minimize"
+        aria-label={zt('zc.chrome.minimize')} title={zt('zc.chrome.minimize')} onClick={() => { run('minimize') }}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+      </button>
+      <button type="button" className="zcChromeButton" data-window-control="maximize" data-maximized={maximized}
+        aria-label={zt('zc.chrome.maximize')} title={zt('zc.chrome.maximize')} onClick={() => { run('maximize') }}>
+        {maximized ? <RestoreGlyph /> : <MaximizeGlyph />}
+      </button>
+      <button type="button" className="zcChromeButton zcChromeClose" data-window-control="close"
+        aria-label={zt('zc.chrome.close')} title={zt('zc.chrome.close')} onClick={() => { run('close') }}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6L6 18" /></svg>
+      </button>
     </div>
   </>
 }
-
-/** Selector the cluster's collapsed state reads; exported for tests. */
-export const COLLAPSED_SELECTOR = SIDEBAR_COLLAPSED

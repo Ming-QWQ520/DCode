@@ -83,21 +83,6 @@
       "upstreamSha256": "5e9dc7e9d4014a2532141b3e2bfe763444badc27f63b07c589892723a49c7299"
     },
     {
-      "upstream": "apps/desktop/src/preload-windows.ts",
-      "local": "src/preload-windows.ts",
-      "upstreamSha256": "776cf6acd3ab4286844913a9f94bf7d3979186d846cda9f53e25a072d2f7e218"
-    },
-    {
-      "upstream": "apps/desktop/src/preload-menu.ts",
-      "local": "src/preload-menu.ts",
-      "upstreamSha256": "456b5004c2c0c7f511e7b2d732ad1bfc394712cb26c9f38d8852aba75c0d1c60"
-    },
-    {
-      "upstream": "apps/desktop/src/windows-layout.ts",
-      "local": "src/windows-layout.ts",
-      "upstreamSha256": "c032247c34d9794171aa3bd67534d511aca9f8963058d9976fb57f8c06a24628"
-    },
-    {
       "upstream": "apps/desktop/src/keyboard.ts",
       "local": "src/keyboard.ts",
       "upstreamSha256": "7cf07391d8998813ea894d0e5d2f47053f5cc13dc9f48f257856cd19143b6728"

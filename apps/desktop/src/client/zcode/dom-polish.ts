@@ -1,8 +1,9 @@
 /**
  * DOM polish over the compiled official frontend: hide the hero "预览版/Preview" badge, remove
- * the account menu's feedback entry, and hide the shipped in-sidebar collapse toggle on the
- * platforms whose toggle moved into the whale logo. Pure predicates over a root element keep
- * this testable without a live shell.
+ * the account menu's feedback entry, and hide the shipped in-sidebar collapse toggle only while
+ * the sidebar is expanded (the whale brand mark owns that affordance; the collapsed rail keeps
+ * the official toggle because it is the whale's seat there). Pure predicates over a root
+ * element keep this testable without a live shell.
  */
 
 /** Sidebar-toggle aria labels the shipped bundle uses, every locale it ships. */
@@ -47,20 +48,34 @@ export function removeFeedbackItems(root: ParentNode): number {
 }
 
 /**
- * Hide the shipped in-sidebar collapse toggle; the leading-seat opener beside the traffic lights
- * (`[data-sidebar-opener]`) stays visible, because that is the collapsed control on macOS.
+ * Hide the shipped in-sidebar collapse toggle while the sidebar is EXPANDED — the whale brand
+ * mark owns the collapse affordance there. The collapsed rail is the opposite: its toggle
+ * button is the whale seat at the rail's top (the official markup swaps the mark for a panel
+ * glyph on hover), so it stays visible, and a toggle hidden before the collapse is restored.
+ * The leading-seat opener beside the traffic lights (`[data-sidebar-opener]`) is never touched.
  */
 export function hideSidebarToggles(root: ParentNode): number {
-  let hidden = 0
+  let changed = 0
   for (const element of root.querySelectorAll<HTMLElement>('button[aria-label], [role="button"][aria-label]')) {
     if (!SIDEBAR_TOGGLE_LABELS.has(element.getAttribute('aria-label') ?? '')) continue
     if (element.closest('[data-sidebar-opener]') !== null) continue
+    // The layout frame marks itself `data-sidebar-collapsed` while the sidebar is closed; the
+    // rail toggle lives inside it and must stay (or become) visible.
+    const collapsed = element.closest('[data-sidebar-collapsed]') !== null
+    if (collapsed) {
+      if (element.dataset.dcodeHidden === 'true') {
+        delete element.dataset.dcodeHidden
+        element.style.removeProperty('display')
+        changed++
+      }
+      continue
+    }
     if (element.dataset.dcodeHidden === 'true') continue
     element.dataset.dcodeHidden = 'true'
     element.style.display = 'none'
-    hidden++
+    changed++
   }
-  return hidden
+  return changed
 }
 
 /**
