@@ -98,6 +98,8 @@ export interface DesktopState {
   dataDirectory?: { source: 'desktop' | 'environment' | 'default'; environmentHome: string | null }
   platform: string
   version: string
+  /** Whether the main window currently covers its work area; the frameless caption's restore glyph follows it. */
+  maximized?: boolean
   trayAvailable: boolean
   notificationsAvailable: boolean
   browserUrl: string | null

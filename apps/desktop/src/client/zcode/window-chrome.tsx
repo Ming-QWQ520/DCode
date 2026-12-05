@@ -44,8 +44,9 @@ export function ZcWindowChrome({ ctx, language, command }: ChromeProps) {
   // Only the Desktop shell has the bridge; an ordinary browser tab renders no window chrome.
   // The desktop state is authoritative once it loads.
   const [hostPlatform, setHostPlatform] = useState<'darwin' | 'win32' | 'linux' | null>(null)
-  // The maximize/restore glyph follows the window: every successful toggle flips it. Windows'
-  // own shortcuts (Win+Up) are not observable here, so the glyph only tracks DCode's toggles.
+  // The maximize/restore glyph follows the window: it starts from the restored window state
+  // the desktop reports, and every successful toggle flips it. Windows' own shortcuts
+  // (Win+Up) are not observable here, so the glyph only tracks DCode's toggles.
   const [maximized, setMaximized] = useState(false)
   useEffect(() => {
     if (window.dcode === undefined) return
@@ -54,6 +55,7 @@ export function ZcWindowChrome({ ctx, language, command }: ChromeProps) {
       if (disposed || state === null || typeof state !== 'object') return
       const platform = (state as { platform?: unknown }).platform
       if (platform === 'darwin' || platform === 'win32' || platform === 'linux') setHostPlatform(platform)
+      if ((state as { maximized?: unknown }).maximized === true) setMaximized(true)
     }).catch(() => {})
     return () => { disposed = true }
   }, [])

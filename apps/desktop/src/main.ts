@@ -329,6 +329,8 @@ function state(withLogs = false): DesktopState {
   }
   return { ...runtime.state(), logs: withLogs ? runtime.diagnostics.snapshot() : '', recovery, dataDirectory: { source: dataSource, environmentHome: environmentHome === undefined ? null : resolve(environmentHome) },
     onboarding, ...(onboarding ? { onboardingComputerUse } : {}), platform: process.platform, version,
+    // The frameless caption's maximize/restore glyph starts from the restored window state.
+    maximized: mainWindow !== undefined && !mainWindow.isDestroyed() && mainWindow.isMaximized(),
     trayAvailable: native.available, notificationsAvailable: Notification.isSupported() }
 }
 function run(value: DesktopCommand): void { void command(value, 'native').catch(error => runtime.report(error)) }
