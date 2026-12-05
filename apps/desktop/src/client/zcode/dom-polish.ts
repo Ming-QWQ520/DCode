@@ -32,12 +32,15 @@ export function hidePreviewBadges(root: ParentNode): number {
 /** Remove the account menu's feedback items; returns how many were removed. */
 export function removeFeedbackItems(root: ParentNode): number {
   const rows = new Set<HTMLElement>()
-  for (const element of root.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menu"] [role="button"], button')) {
-    if (element.closest('[data-dcode-desktop-settings]') !== null) continue
-    if (!matchesLabel(element, FEEDBACK_LABELS)) continue
-    // The account menu items are leaf buttons inside the popup; remove the row they render in.
-    const row = (element.closest('[role="menuitem"]') ?? element) as HTMLElement
-    if (row.isConnected) rows.add(row)
+  // Menus portal into the document; scanning their roots keeps the pass proportional to open
+  // popups instead of the whole document on every mutation.
+  for (const menu of root.querySelectorAll<HTMLElement>('[role="menu"]')) {
+    for (const element of menu.querySelectorAll<HTMLElement>('[role="menuitem"], button')) {
+      if (element.closest('[data-dcode-desktop-settings]') !== null) continue
+      if (!matchesLabel(element, FEEDBACK_LABELS)) continue
+      const row = (element.closest('[role="menuitem"]') ?? element) as HTMLElement
+      if (row.isConnected) rows.add(row)
+    }
   }
   for (const row of rows) row.remove()
   return rows.size
@@ -73,7 +76,14 @@ export function installDomPolish(root: Document): () => void {
     hideSidebarToggles(root.body)
   }
   apply()
-  const observer = new MutationObserver(apply)
+  // Streaming chat mutates the document constantly; coalesce mutation batches into one pass.
+  let queued = false
+  const schedule = (): void => {
+    if (queued) return
+    queued = true
+    queueMicrotask(() => { queued = false; apply() })
+  }
+  const observer = new MutationObserver(schedule)
   observer.observe(root.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'] })
   return () => { observer.disconnect() }
 }

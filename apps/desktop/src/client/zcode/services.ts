@@ -109,6 +109,16 @@ export function zcConfigForms(ctx: Context): { describe(): ZcDescribeFace } {
   return (ctx as unknown as { configForms: { describe(): ZcDescribeFace } }).configForms
 }
 
+/** The describe face, or undefined while the settings runner has not provided the service. */
+export function safeDescribe(ctx: Context): ZcDescribeFace | undefined {
+  try {
+    const face = zcConfigForms(ctx).describe()
+    return typeof face.ensure === 'function' ? face : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Subscribe to a snapshot store from React with proper cleanup. */
 export function useStoreSnapshot<T>(store: ZcSnapshotStore<T> | undefined): T | undefined {
   const [snapshot, setSnapshot] = useState<T | undefined>(() => store?.getSnapshot())
@@ -120,11 +130,14 @@ export function useStoreSnapshot<T>(store: ZcSnapshotStore<T> | undefined): T | 
   return snapshot
 }
 
-/** The credential reference a provider's API key is stored under, mirroring the official settings page. */
+/**
+ * The credential references a provider's API key is stored under, mirroring the official settings
+ * page: the declared environment variable when the route names one, else the derived
+ * `PROVIDER_API_KEY` reference.
+ */
 export function providerKeyRef(provider: string, apiKeyEnv?: string): string[] {
   if (apiKeyEnv !== undefined && apiKeyEnv !== '') return [apiKeyEnv]
-  const refs = [`credential:llm:${provider}`]
-  return refs
+  return [`${provider.toUpperCase().replace(/[^A-Z0-9]+/gu, '_')}_API_KEY`]
 }
 
 /** All credential references one provider row may store its key under. */

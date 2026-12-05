@@ -18,15 +18,37 @@ export function safeDirectoryFor(ctx: Context, sessionId: string): ZcModelDirect
 }
 
 /**
- * Open the settings shell at one section, the way the official composer entries do.
+ * Open the settings shell at one section. The shell exposes no service for section selection,
+ * so the fallback drives the shipped surfaces: the account menu's Settings entry opens the
+ * dialog, then the section's nav row (matched by the localized label) selects the page.
  * @param ctx - Client context.
  * @param section - Settings section id, such as `models`.
  */
 export function openSettingsSection(ctx: Context, section: string): void {
   const settings = (ctx as unknown as { settings?: { openSection?(id: string): void } }).settings
   if (settings?.openSection !== undefined) { settings.openSection(section); return }
-  const launcherSlot = document.querySelector('[data-dcode-settings-launcher]')
-  if (launcherSlot !== null) launcherSlot.dispatchEvent(new CustomEvent('dcode-open-settings', { detail: section }))
+  const account = document.querySelector<HTMLElement>('button[aria-label="账号菜单"], button[aria-label="Account menu"], button[aria-label="更多"], button[aria-label="More"]')
+  account?.click()
+  queueMicrotask(() => {
+    const entry = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find(item => /^(设置|Settings)$/.test(item.textContent?.trim() ?? ''))
+    entry?.click()
+    queueMicrotask(() => {
+      const nav = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button, [role="dialog"] [role="button"]')]
+        .find(item => item.dataset?.selected !== undefined ? false : matchesSection(item, section))
+      nav?.click()
+    })
+  })
+}
+
+/** The localized nav labels of the sections DCode's composer entries open. */
+const SECTION_LABELS: Record<string, readonly RegExp[]> = {
+  models: [/^模型管理$/, /^Models$/],
+}
+
+function matchesSection(element: HTMLElement, section: string): boolean {
+  const label = element.textContent?.trim() ?? ''
+  return (SECTION_LABELS[section] ?? []).some(pattern => pattern.test(label))
 }
 
 /** The platform the Desktop shell reported; frameless-chrome defaults follow it. */

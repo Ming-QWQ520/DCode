@@ -18,10 +18,6 @@ interface ModelSelectorProps {
   readonly openManageModels: () => void
 }
 
-function flattenGroups(groups: readonly ZcModelGroup[]): { group: ZcModelGroup; model: ZcModelEntry }[] {
-  return groups.flatMap(group => group.models.map(model => ({ group, model })))
-}
-
 /** ZCode-style model selector: trigger with current model, grouped searchable popover, manage entry. */
 export function ZcModelSelector(props: ModelSelectorProps) {
   const { language, directory, available = true, select, load, openManageModels } = props

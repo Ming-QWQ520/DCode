@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { zcTranslate } from './locale.ts'
-import { zcConfigForms } from './services.ts'
+import { zcConfigForms, type ZcDescribeFace } from './services.ts'
 
 /** The settings namespace the Host's permission presets live under. */
 export const PERMISSION_SETTINGS_NS = 'permission'
@@ -58,6 +58,10 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
   useEffect(() => {
     let disposed = false
     const face = faceRef.current
+    if (face === undefined) {
+      setState(current => ({ ...current, status: 'unavailable', error: null }))
+      return
+    }
     const derive = (): void => {
       const mirrored = face.getSnapshot()
       if (mirrored.view === undefined) {
