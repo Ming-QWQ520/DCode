@@ -517,15 +517,18 @@ try {
   assert.equal(await communityChoice.getAttribute('aria-checked'), 'false')
   assert.equal(await remote.isChecked(), true)
   await marketFooter.waitFor({ state: 'hidden' })
-  await openSettingsPanel()
-  await page.getByRole('dialog').getByRole('button', { name: /^(插件市场|Plugin Market)$/ }).click()
+  // dshmarket 1.88.11 renders its full page as a Plugins-page tab: the dedicated settings
+  // section became an opt-in entry, and this tab is the door that is on by default.
+  const marketTab = page.getByRole('tab', { name: /^(插件市场|Plugin Market)$/ })
+  await marketTab.click()
   // Exercise the real third-party page, not just its registration or toggle. Older
   // dshmarket bundles reference removed icon exports and crash only when rendered.
   await page.locator('[data-dsh-market-root]').waitFor({ state: 'visible' })
+  assert.equal(await page.locator('[data-dsh-market-root][data-dsh-market-crashed]').count(), 0)
   assert.ok(await page.locator('[data-dsh-market-root] svg').count() > 0)
   assert.deepEqual(errors, [])
-  await page.getByRole('button', { name: /^(关闭|Close)$/ }).click()
-  await assertMarketStyles('after opening and closing dsh-market')
+  await page.getByRole('tab', { name: /^(已安装|Installed)$/ }).click()
+  await assertMarketStyles('after visiting the dsh-market tab')
   await communityChoice.click({ position: { x: 10, y: 10 } })
   await waitSelected('[data-dcode-markets] [role="radio"]:first-child')
   await assertMarketStyles('after switching back to Community Market')
