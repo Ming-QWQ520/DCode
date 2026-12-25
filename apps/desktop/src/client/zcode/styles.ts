@@ -113,22 +113,32 @@ const CSS = `
 .zcConfirmActions{display:flex;justify-content:flex-end;gap:8px}
 
 /* Brand: the whale doubles as the collapse toggle in the expanded row; the collapsed rail
-   renders the plain logo inside the official toggle button. */
-.zcBrandToggle{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:none;border-radius:var(--dsw-radius-sm,8px);background:none;color:inherit;cursor:pointer}
+   renders the plain logo inside the official toggle button. Both seats are caption islands:
+   they carve themselves out of the top drag strip and sit above it in paint order. */
+.zcBrandToggle{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:none;border-radius:var(--dsw-radius-sm,8px);background:none;color:inherit;cursor:pointer;position:relative;z-index:60;-webkit-app-region:no-drag;app-region:no-drag}
 .zcBrandToggle:hover,.zcBrandToggle:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}
 .zcBrandLogo,.zcBrandChevron{display:inline-flex;align-items:center;justify-content:center}
 .zcBrandChevron{display:none}
 .zcBrandToggle:hover .zcBrandLogo,.zcBrandToggle:focus-visible .zcBrandLogo{display:none}
 .zcBrandToggle:hover .zcBrandChevron,.zcBrandToggle:focus-visible .zcBrandChevron{display:inline-flex}
-.zcBrandName{font-size:17px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-primary);white-space:nowrap}
+html[data-platform="win32"] button[data-sidebar-toggle],html[data-platform="linux"] button[data-sidebar-toggle]{position:relative;z-index:60;-webkit-app-region:no-drag;app-region:no-drag}
 
-/* Self-made caption (Windows and Linux): ZCode's cluster at the page's top-right. */
+/* Self-made caption (Windows and Linux): ZCode's cluster at the page's top-right — the
+   right-sidebar seat, the help popover trigger, and the window controls in one row. */
 .zcChrome{position:fixed;top:0;right:0;z-index:60;height:40px;display:flex;align-items:center;gap:2px;padding:0 4px;-webkit-app-region:no-drag;app-region:no-drag}
 .zcChromeButton{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .zcChromeButton:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .zcChromeButton:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}
+.zcChromeHelp{font-size:15px;font-weight:500}
+.zcChromeHelp[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .zcChromeClose:hover{background:#e03131;color:#fff}
-.zcDragStrip{position:fixed;top:0;left:0;right:0;height:4px;z-index:59;-webkit-app-region:drag;app-region:drag}
+.zcHelpPopover{width:220px}
+.zcHelpHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 12px 8px;border-bottom:1px solid var(--zc-border);margin-bottom:4px}
+.zcHelpName{font-weight:600;font-size:13px}
+.zcHelpVersion{color:var(--zc-label-faint);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* Full-height caption band: the whole top strip drags like ZCode's title bar, minus the
+   interactive islands above it. */
+.zcDragStrip{position:fixed;top:0;left:0;right:0;height:40px;z-index:59;-webkit-app-region:drag;app-region:drag}
 /* The page-drawn caption keeps the frame's own conventions on the frameless platforms: overlays
    and dialogs clear the 40px caption band, and full-page panels (Plugins, Tasks) pad their
    headers below it exactly as the shipped layout does for the macOS strip. */
@@ -137,8 +147,43 @@ html[data-platform="win32"] [data-plugin-panel] [data-window-drag],
 html[data-platform="linux"] [data-plugin-panel] [data-window-drag]{padding-top:40px}
 html[data-platform="win32"] [data-testid="task-manager-page"] > div > div > div > :first-child,
 html[data-platform="linux"] [data-testid="task-manager-page"] > div > div > div > :first-child{padding-top:40px}
-html[data-platform="linux"] [aria-label="打开右侧边栏"],html[data-platform="linux"] [aria-label="Open right sidebar"],html[data-platform="linux"] [aria-label="收起右侧边栏"],html[data-platform="linux"] [aria-label="Collapse right sidebar"],
-html[data-platform="win32"] [aria-label="打开右侧边栏"],html[data-platform="win32"] [aria-label="Open right sidebar"],html[data-platform="win32"] [aria-label="收起右侧边栏"],html[data-platform="win32"] [aria-label="Collapse right sidebar"]{margin-right:116px}
+/* The caption owns the right-sidebar seat on the frameless platforms: hide the official header
+   toggle (the mirrored cluster button carries the same accessible name) instead of parking it
+   beside the window controls. */
+html[data-platform="linux"] [aria-label="打开右侧边栏"]:not(.zcChromeButton),html[data-platform="linux"] [aria-label="Open right sidebar"]:not(.zcChromeButton),html[data-platform="linux"] [aria-label="收起右侧边栏"]:not(.zcChromeButton),html[data-platform="linux"] [aria-label="Collapse right sidebar"]:not(.zcChromeButton),
+html[data-platform="win32"] [aria-label="打开右侧边栏"]:not(.zcChromeButton),html[data-platform="win32"] [aria-label="Open right sidebar"]:not(.zcChromeButton),html[data-platform="win32"] [aria-label="收起右侧边栏"]:not(.zcChromeButton),html[data-platform="win32"] [aria-label="Collapse right sidebar"]:not(.zcChromeButton){display:none}
+
+/* Context ring: the composer's circular gauge seated left of the model selector. The official
+   dock meter moves out of the way: the ZCode ring replaces it in the trailing controls. */
+[data-composer-dock] [class$="_trigger"]{display:none}
+.zcRing{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 6px;border:none;border-radius:var(--dsw-radius-sm,8px);background:none;color:var(--dsw-alias-label-secondary);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}
+.zcRing:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.zcRingGauge{flex:none}
+.zcRingTrack{stroke:var(--dsw-alias-border-l2)}
+.zcRingFill{stroke:var(--dsw-alias-state-business-primary,var(--ds-color-primary,#4c6ef5))}
+.zcRing[data-percent="100"] .zcRingFill,.zcRing[data-percent]:not([data-percent="0"]) .zcRingFill{stroke:var(--zc-danger)}
+.zcRingLabel{line-height:1}
+.zcRingPopover{width:240px;padding-bottom:4px}
+.zcRingPopoverHead{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px;font-size:12px;color:var(--zc-label-subtle)}
+.zcRingPopoverPercent{font-weight:600;font-size:14px;color:var(--zc-label)}
+.zcRingPopoverFigures{margin:0 12px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--zc-label)}
+
+/* Settings surface: the official dialog goes fullscreen ZCode-style — caption band stays on
+   top, a wide left column carries the back button, search and section nav, and the section
+   content fills the rest. */
+[data-shortcut-modal="settings"]{position:fixed;inset:var(--dsh-frame-chrome-top,0px) 0 0 0;transform:none;width:auto;height:auto;max-width:none;max-height:none;border-radius:0;box-shadow:none;grid-template-columns:264px minmax(0,1fr)}
+html[data-platform="darwin"] [data-shortcut-modal="settings"]{top:38px}
+[data-shortcut-modal="settings"] > div:first-child{padding:10px 12px 4px}
+[data-shortcut-modal="settings"] > nav{padding:6px 8px}
+[data-shortcut-modal="settings"] nav button{height:36px;border-radius:var(--zc-radius);font-size:13px}
+[data-shortcut-modal="settings"] > div:last-child{padding:20px 28px 28px;overflow:auto}
+.zcSettingsHead{display:flex;flex-direction:column;gap:8px;padding:6px 4px}
+.zcSettingsBack{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:30px;padding:0 10px;border:none;border-radius:var(--zc-radius);background:none;color:var(--zc-label);font:inherit;font-size:13px;cursor:pointer}
+.zcSettingsBack:hover{background:var(--zc-hover)}
+.zcSettingsSearch{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:var(--zc-radius);border:1px solid var(--zc-border);color:var(--zc-label-faint)}
+.zcSettingsSearch:focus-within{outline:2px solid var(--zc-primary);outline-offset:-1px}
+.zcSettingsSearchInput{flex:1;min-width:0;height:24px;border:none;background:transparent;color:var(--zc-label);font:inherit;font-size:12px;outline:none}
+.zcSettingsSearchInput::placeholder{color:var(--zc-label-faint)}
 `
 
 /** Install the shared stylesheet once per document. */

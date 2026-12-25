@@ -71,7 +71,7 @@ function platformFromUserAgent(): 'darwin' | 'win32' | 'linux' {
  */
 export function registerWithInjectedProps(
   ctx: Context,
-  options: { readonly name: string; readonly locale?: string; readonly priority?: number },
+  options: { readonly name: string; readonly id?: string; readonly locale?: string; readonly priority?: number },
   inject: (sessionId: string | undefined) => Record<string, unknown>,
   component: (props: never) => ReactElement,
 ): () => void {

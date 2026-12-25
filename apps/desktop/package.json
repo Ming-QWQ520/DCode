@@ -23,6 +23,7 @@
     "verify:host:electron": "node scripts/verify-host.mjs --electron",
     "verify:frontend": "node scripts/verify-frontend.mjs",
     "verify:window-controls": "node scripts/verify-window-controls.mjs",
+    "verify:zcode-chrome": "node scripts/verify-zcode-chrome.mjs",
     "verify:onboarding": "node scripts/verify-onboarding.mjs",
     "verify:protocol": "electron scripts/verify-protocol.mjs",
     "verify:plugin-frames": "node scripts/verify-plugin-frames.mjs",

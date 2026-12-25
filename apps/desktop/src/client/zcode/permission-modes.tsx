@@ -1,29 +1,33 @@
 /**
  * ZCode-style permission mode selector for the composer tool row. Replaces the official
  * `conversation.input.permission` occupant with a compact popover offering the four modes —
- * 计划模式 / 变更前确认 / 自主模式 / 完全访问 — mapped onto the Host's `permission` settings
- * namespace, with a risk-confirmation dialog before Full access.
+ * 计划模式 / 变更前确认 / 自主模式 / 完全访问 — with a risk-confirmation dialog before Full
+ * access. With a live session the selection rides the official surfaces: `/permission <preset>`
+ * switches the current session and 计划模式 additionally turns on ZCode's plan mode (`/plan`),
+ * whose review badge occupies the composer's plan seat; the plan projection mirrors the state.
+ * Without a session the selector writes the Host's `permission.defaultPreset` for future ones.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Context } from '@deepseek-ai/cordis'
 import { zcTranslate } from './locale.ts'
-import { zcConfigForms, type ZcDescribeFace } from './services.ts'
+import { sessionFaces, useStoreSnapshot, zcConfigForms, zcRemote, type ZcDescribeFace, type ZcSnapshotStore } from './services.ts'
 
 /** The settings namespace the Host's permission presets live under. */
 export const PERMISSION_SETTINGS_NS = 'permission'
 
-/** ZCode's four modes mapped onto the DSH preset vocabulary. */
+/** The official permission preset ids, as the `/permission` command and catalog spell them. */
 export const MODE_PRESETS = [
-  { preset: 'read-only', label: 'zc.permission.plan', body: 'zc.permission.planBody', risky: false },
-  { preset: 'workspace-write', label: 'zc.permission.confirm', body: 'zc.permission.confirmBody', risky: false },
-  { preset: 'auto', label: 'zc.permission.autonomous', body: 'zc.permission.autonomousBody', risky: false },
-  { preset: 'full-access', label: 'zc.permission.fullAccess', body: 'zc.permission.fullAccessBody', risky: true },
+  { preset: 'read-only', command: 'read-only', label: 'zc.permission.plan', body: 'zc.permission.planBody', risky: false },
+  { preset: 'workspace-write', command: 'workspace-write', label: 'zc.permission.confirm', body: 'zc.permission.confirmBody', risky: false },
+  { preset: 'auto', command: 'auto', label: 'zc.permission.autonomous', body: 'zc.permission.autonomousBody', risky: false },
+  { preset: 'full-access', command: 'full-access', label: 'zc.permission.fullAccess', body: 'zc.permission.fullAccessBody', risky: true },
 ] as const
 
-/** Match one catalog preset id against the mode vocabulary; unknown presets answer undefined. */
-export function modeOfPreset(preset: string): typeof MODE_PRESETS[number] | undefined {
+/** Match one preset id (session selection, catalog value or default) against the mode vocabulary. */
+export function modeOfPreset(preset: string | undefined): typeof MODE_PRESETS[number] | undefined {
+  if (preset === undefined) return undefined
   const normalized = preset.toLowerCase()
   if (normalized.includes('read')) return MODE_PRESETS[0]
   if (normalized.includes('auto')) return MODE_PRESETS[2]
@@ -32,10 +36,27 @@ export function modeOfPreset(preset: string): typeof MODE_PRESETS[number] | unde
   return undefined
 }
 
+/** The session permission selection the official presets projection serves. */
+interface PermissionSelection {
+  readonly currentValue?: string
+}
+
+/** The session plan projection state. */
+interface PlanProjection {
+  readonly active?: boolean
+  readonly pending?: boolean
+}
+
+/** ZCode's badge rule: a pending plan is not yet an active one. */
+export function planActive(plan: PlanProjection | undefined | null): boolean {
+  return plan === undefined || plan === null ? false : plan.pending ? plan.active !== true : plan.active === true
+}
+
 interface PermissionModesProps {
   readonly ctx: Context
   readonly language: string
   readonly locked: boolean
+  readonly sessionId?: string
 }
 
 interface PermissionState {
@@ -46,21 +67,44 @@ interface PermissionState {
   readonly error: string | null
 }
 
+/** Resolve a session projection face into an observable store, or undefined when unavailable. */
+function sessionStore<T>(ctx: Context, sessionId: string | undefined, key: string): ZcSnapshotStore<T | undefined> | undefined {
+  const faces = sessionFaces(ctx, sessionId)
+  if (faces === undefined) return undefined
+  try {
+    const face = faces.faceOf(key)
+    return typeof face.getSnapshot === 'function' && typeof face.subscribe === 'function'
+      ? face as unknown as ZcSnapshotStore<T | undefined>
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** ZCode-style permission mode selector with a risk confirmation for Full access. */
-export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProps) {
+export function ZcPermissionModes({ ctx, language, locked, sessionId }: PermissionModesProps) {
   const zt = zcTranslate(language)
   const [state, setState] = useState<PermissionState>({ status: 'loading', current: undefined, revision: null, writable: false, error: null })
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const faceRef = useRef(zcConfigForms(ctx).describe())
+  const faceRef = useRef<ZcDescribeFace | undefined>(undefined)
+  if (faceRef.current === undefined) {
+    try { faceRef.current = zcConfigForms(ctx).describe() } catch { faceRef.current = undefined }
+  }
+  // The live session's own selection and plan state, mirrored from the projections the official
+  // composer control reads. Both faces answer undefined snapshots until the session serves them.
+  const selection = useStoreSnapshot(sessionStore<PermissionSelection>(ctx, sessionId, 'permissions'))
+  const plan = useStoreSnapshot(sessionStore<PlanProjection>(ctx, sessionId, 'plan'))
+  const sessionCurrent = typeof selection?.currentValue === 'string' ? selection.currentValue : undefined
+  const planOn = planActive(plan)
 
   useEffect(() => {
     let disposed = false
     const face = faceRef.current
     if (face === undefined) {
-      setState(current => ({ ...current, status: 'unavailable', error: null }))
+      setState(current => ({ ...current, status: sessionId === undefined ? 'unavailable' : 'ready', error: null }))
       return
     }
     const derive = (): void => {
@@ -71,7 +115,7 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
       }
       const namespace = mirrored.view.namespaces.find(entry => entry.ns === PERMISSION_SETTINGS_NS)
       if (namespace === undefined) {
-        if (!disposed) setState(current => ({ ...current, status: 'unavailable', error: null }))
+        if (!disposed) setState(current => ({ ...current, status: sessionId === undefined ? 'unavailable' : 'ready', error: null }))
         return
       }
       const value = namespace.value?.defaultPreset
@@ -83,13 +127,26 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
         error: null,
       })
     }
-    void face.ensure().then(derive, () => { if (!disposed) setState(current => ({ ...current, status: 'unavailable', error: null })) })
+    void face.ensure().then(derive, () => { if (!disposed) setState(current => ({ ...current, status: sessionId === undefined ? 'unavailable' : 'ready', error: null })) })
     const dispose = face.subscribe(derive)
     return () => { disposed = true; dispose() }
-  }, [])
+  }, [sessionId])
 
-  const apply = async (preset: string): Promise<void> => {
-    if (state.status !== 'ready' || !state.writable || state.revision === null) return
+  /** Run one slash command on the live session; failures surface in the popover. */
+  const runCommand = async (command: string): Promise<boolean> => {
+    if (sessionId === undefined) return false
+    try {
+      const result = await zcRemote(ctx).commands.execute(sessionId, command, [])
+      if (!result.ok) { setState(current => ({ ...current, error: result.error.message })); return false }
+      // An ok envelope without a value is the command runner's "unknown command" answer.
+      return result.value !== undefined
+    } catch {
+      return false
+    }
+  }
+
+  const applyDefault = async (preset: string): Promise<void> => {
+    if (state.revision === null) return
     setState(current => ({ ...current, status: 'saving' }))
     const response = await ctx.remote.settings.mutate(
       PERMISSION_SETTINGS_NS,
@@ -98,6 +155,25 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
     )
     if (!response.ok) setState(current => ({ ...current, status: 'ready', error: response.error.message }))
     else setState(current => ({ ...current, status: 'ready', current: preset, error: null }))
+  }
+
+  /** ZCode's mode change: with a session, the command path; 计划模式 rides `/plan` beside the preset. */
+  const apply = async (mode: typeof MODE_PRESETS[number]): Promise<void> => {
+    if (sessionId !== undefined) {
+      if (mode.preset === 'read-only') {
+        // ZCode's plan mode: turn on the official plan review flow; keep the read-only preset
+        // as the fallback when the host does not compose plan mode.
+        const ok = await runCommand('/plan')
+        if (!ok) await runCommand(`/permission ${mode.command}`)
+      } else {
+        if (planOn) await runCommand('/plan off')
+        await runCommand(`/permission ${mode.command}`)
+      }
+      setState(current => ({ ...current, status: 'ready', error: null }))
+      return
+    }
+    if (state.status !== 'ready' || !state.writable) return
+    await applyDefault(mode.preset)
   }
 
   // The docked composer contains its content, so both portalled layers attach to the body.
@@ -117,17 +193,21 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
   }, [open, confirming])
 
   const pick = (mode: typeof MODE_PRESETS[number]): void => {
-    if (mode.risky && mode.preset !== state.current) { setConfirming(true); setAcknowledged(false); return }
-    void apply(mode.preset)
+    if (mode.risky && modeOfPreset(sessionCurrent ?? state.current)?.preset !== mode.preset) {
+      setConfirming(true); setAcknowledged(false); return
+    }
+    void apply(mode)
   }
 
-  const currentMode = state.current === undefined ? undefined : modeOfPreset(state.current)
+  const currentMode = modeOfPreset(sessionCurrent ?? state.current)
+  const labelMode = planOn ? MODE_PRESETS[0] : currentMode
+  const checkedMode = planOn ? MODE_PRESETS[0] : currentMode
 
   return <>
-    <button ref={triggerRef} type="button" className="zcPill" disabled={locked || state.status === 'unavailable'}
+    <button ref={triggerRef} type="button" className="zcPill" disabled={locked || (sessionId === undefined && state.status === 'unavailable')}
       aria-haspopup="menu" aria-expanded={open} aria-label={zt('zc.permission.title')}
       onClick={() => { setOpen(value => !value) }}>
-      <span className="zcPillLabel">{currentMode === undefined ? zt('zc.permission.title') : zt(currentMode.label)}</span>
+      <span className="zcPillLabel">{labelMode === undefined ? zt('zc.permission.title') : zt(labelMode.label)}</span>
       <svg className="zcPillChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
     {open && createPortal(<div className="zcPopover" role="menu" aria-label={zt('zc.permission.title')} style={{ zIndex: 90 }}
@@ -141,12 +221,13 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
       }}>
       <div className="zcPopoverList" role="group">
         {state.status === 'loading' && <div className="zcEmpty" style={{ margin: 8 }}>{zt('zc.permission.loading')}</div>}
-        {state.status === 'unavailable' && <div className="zcEmpty" style={{ margin: 8 }}>{zt('zc.permission.unavailable')}</div>}
+        {state.status === 'unavailable' && sessionId === undefined && <div className="zcEmpty" style={{ margin: 8 }}>{zt('zc.permission.unavailable')}</div>}
         {state.error !== null && <p className="zcNotice" style={{ margin: 8 }} role="alert">{state.error}</p>}
-        {state.status !== 'loading' && state.status !== 'unavailable' && MODE_PRESETS.map(mode => <button
+        {(sessionId !== undefined || state.status !== 'unavailable') && MODE_PRESETS.map(mode => <button
           key={mode.preset} type="button" className="zcModeRow" role="menuitemradio"
-          aria-checked={mode.preset === state.current} disabled={state.status === 'saving'}
-          onClick={() => { pick(mode); if (!mode.risky || mode.preset === state.current) setOpen(false) }}>
+          aria-checked={mode === checkedMode}
+          disabled={state.status === 'saving'}
+          onClick={() => { pick(mode); if (!mode.risky || sessionCurrent === mode.preset) setOpen(false) }}>
           <span className="zcModeRadio" aria-hidden="true" />
           <span>
             <span className="zcModeName">{zt(mode.label)}</span>
@@ -163,7 +244,7 @@ export function ZcPermissionModes({ ctx, language, locked }: PermissionModesProp
         <div className="zcConfirmActions">
           <button type="button" className="zcButton" onClick={() => { setConfirming(false) }}>{zt('zc.permission.cancel')}</button>
           <button type="button" className="zcButton" data-variant="primary" disabled={!acknowledged}
-            onClick={() => { setConfirming(false); void apply('full-access') }}>{zt('zc.permission.confirmEnable')}</button>
+            onClick={() => { setConfirming(false); void apply(MODE_PRESETS[3]) }}>{zt('zc.permission.confirmEnable')}</button>
         </div>
       </div>
     </div>, document.body)}

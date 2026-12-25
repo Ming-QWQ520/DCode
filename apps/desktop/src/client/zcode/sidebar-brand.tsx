@@ -1,8 +1,9 @@
 /**
  * Sidebar branding. Expanded, the whale logo doubles as the sidebar toggle — the logo shows
- * normally and swaps to a panel glyph on hover — with the "DCode" wordmark beside it. In the
- * collapsed rail the official toggle already swaps the whale for its own panel glyph, so the
- * mark renders as the plain logo and lets the surrounding button own the click.
+ * normally and swaps to a panel glyph on hover; the brand row carries no wordmark, matching
+ * ZCode's icon-only sidebar top. In the collapsed rail the official toggle already swaps the
+ * whale for its own panel glyph, so the mark renders as the plain logo and lets the surrounding
+ * button own the click.
  */
 
 import { useEffect, useRef, useState, type ReactElement } from 'react'
@@ -53,7 +54,10 @@ export function ZcBrandMark({ ctx, size, className }: BrandMarkProps): ReactElem
   </span>
 }
 
-/** The brand name cell: the DCode wordmark beside the whale. */
+/**
+ * The brand name cell: intentionally empty. ZCode's sidebar top is icon-only, and an
+ * unoccupied seat would let the official wordmark fall through — the occupant keeps the seat.
+ */
 export function ZcBrandName(): ReactElement {
-  return <span className="zcBrandName">DCode</span>
+  return <span className="zcBrandName" aria-hidden="true" />
 }

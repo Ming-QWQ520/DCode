@@ -24,3 +24,18 @@
   disabled: true
 - id: product-analytics
   disabled: true
+# ZCode's plan mode: the shipped web composition turns the host plan row off,
+# which leaves the composer's plan seat empty and `/plan` an unknown command.
+# The decision-mode selector's 计划模式 rides `/plan`, so DCode keeps the row on.
+- id: plan-mode
+  disabled: false
+# ZCode's sub-agents: the shipped web composition turns the delegation tools off,
+# which keeps the `subagent` settings namespace unserved and the 子智能体 card absent
+# from the plugin surface. DCode keeps the delegation stack on so sub-agents are
+# usable and configurable.
+- id: tool-subagent-control
+  disabled: false
+- id: tool-subagent
+  disabled: false
+- id: tool-subagent-fork
+  disabled: false

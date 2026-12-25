@@ -31,7 +31,9 @@ import { ZcBrandMark, ZcBrandName } from './zcode/sidebar-brand.tsx'
 import { ZcModelSelector } from './zcode/model-selector.tsx'
 import { ZcModelManagement } from './zcode/model-management.tsx'
 import { ZcPermissionModes } from './zcode/permission-modes.tsx'
+import { ZcContextRing, pressureStoreFor } from './zcode/context-ring.tsx'
 import { ZcWindowChrome } from './zcode/window-chrome.tsx'
+import { ZcSettingsHeader } from './zcode/settings-header.tsx'
 import { safeDirectoryFor, openSettingsSection, registerWithInjectedProps } from './zcode/shell.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -43,7 +45,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export const inject = ['slots', 'layout', 'locale']
+// The service faces the client reads at runtime: slots/layout/locale for the surfaces, the
+// remote command runner for the decision modes, and the session bindings for the context ring.
+export const inject = ['slots', 'layout', 'locale', 'remote', 'remote.commands', 'remote.session', 'sessions']
 
 export function apply(ctx: Context): void {
   ctx.effect(installUiDiagnostics, 'AA and Plugins client lifecycle diagnostics')
@@ -65,7 +69,9 @@ export function apply(ctx: Context): void {
       en: { ...tables.en, language: 'en' },
     })
   }, 'ZCode-style surface labels')
-  // The whale logo doubles as the sidebar toggle and the brand row keeps no text.
+  // The whale logo doubles as the sidebar toggle; the brand row keeps no wordmark, matching
+  // ZCode's icon-only sidebar top. The name seat stays occupied by an empty mark so the
+  // official wordmark cannot fall through.
   ctx.slots.inject('sidebar.brand.mark', () => ctx.slots.register({
     name: 'sidebar.brand.mark', locale: 'zcode', priority: -1,
     inject: () => ({ ctx }),
@@ -103,16 +109,34 @@ export function apply(ctx: Context): void {
   })
   ctx.slots.inject('conversation.input.permission', () => registerWithInjectedProps(ctx,
     { name: 'conversation.input.permission', locale: 'zcode', priority: -1 },
-    () => ({ ctx, language: ctx.locale.bind('zcode')('language') }),
+    sessionId => ({ ctx, language: ctx.locale.bind('zcode')('language'), sessionId }),
     ZcPermissionModes as unknown as (props: never) => React.ReactElement))
-  // The frameless shell: window controls and the collapsed-state actions at the page top-right.
+  // The ZCode-style context ring occupies the seat immediately left of the model selector: the
+  // official input bar renders `conversation.input.right` before `conversation.input.model`.
+  // The session's projections resolve lazily inside the inject face, exactly like the official
+  // session-scoped occupants, so an unmounted sessions service degrades to an empty ring seat.
+  ctx.slots.inject('conversation.input.right', () => registerWithInjectedProps(ctx,
+    { name: 'conversation.input.right', id: 'dcode-context-ring', locale: 'zcode', priority: -1 },
+    sessionId => ({
+      ctx, language: ctx.locale.bind('zcode')('language'), sessionId,
+      pressure: pressureStoreFor(ctx, sessionId),
+    }),
+    ZcContextRing as unknown as (props: never) => React.ReactElement))
+  // The frameless shell: right-sidebar seat, help popover and window controls at the page top-right.
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'dcode-window-chrome', order: 5, locale: 'zcode',
     inject: () => ({
       ctx, language: ctx.locale.bind('zcode')('language'),
-      command: (value: { type: 'window'; action: 'minimize' | 'maximize' | 'close' }) => window.dcode?.command(value) ?? Promise.resolve(),
+      command: (value: { type: 'window'; action: 'minimize' | 'maximize' | 'close' } | { type: 'open-logs' } | { type: 'devtools' }) =>
+        window.dcode?.command(value) ?? Promise.resolve(),
     }),
   }, ZcWindowChrome))
+  // ZCode-style settings header: the left column top carries the back button and the search
+  // field, replacing the shipped plain title occupant.
+  ctx.slots.inject('settings.header', () => registerWithInjectedProps(ctx,
+    { name: 'settings.header', id: 'dcode-zcode-header', locale: 'zcode', priority: -1 },
+    () => ({ language: ctx.locale.bind('zcode')('language') }),
+    ZcSettingsHeader as unknown as (props: never) => React.ReactElement))
   ctx.effect(() => installDesktopSettingsStyles('dcode-desktop'), 'Shared Desktop settings styles')
   ctx.effect(installPluginControlsStyles, 'Plugin controls and permission dialog styles')
   if (installOfficialComputerUseStyles) ctx.effect(installOfficialComputerUseStyles, 'Official Computer Use row styles')

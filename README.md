@@ -69,8 +69,6 @@ corepack yarn dist:linux         # Linux AppImage / deb
 | `packages/ipc-carrier/` | 主进程、preload 与壳页面共用的 IPC 通道常量 |
 | `packages/acp-bridge/` | ACP 桥接脚手架（暂无运行时实现） |
 | `plugins/community-market/` | 社区市场的发现与插件包安装管理 |
-| `plugins/community-fabric/` | 社区插件互操作标准（当前为文档脚手架） |
-| `plugins/tokens-anywhere/` | Anywhere 账号插件 `@agents-anywhere/dsh-tokens-anywhere`（桌面暂未加载） |
 | `vendor/` | 固定版本的 DSH 运行时 tarball（`dsh-runtime/`）、vendored 上游打包输入（`deepseek-harness/`）与 Agents Anywhere 构建产物（`agents-anywhere/`） |
 
 ## 更新

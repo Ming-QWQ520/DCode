@@ -76,8 +76,6 @@ corepack yarn dist:linux         # Linux AppImage / deb
 | `packages/ipc-carrier/` | IPC channel constants shared by main, preloads and shell pages |
 | `packages/acp-bridge/` | ACP bridging scaffold (no runtime yet) |
 | `plugins/community-market/` | Community plugin discovery and managed package operations |
-| `plugins/community-fabric/` | Community plugin interoperability standard (a documentation scaffold today) |
-| `plugins/tokens-anywhere/` | The `@agents-anywhere/dsh-tokens-anywhere` account plugin (not loaded by the desktop yet) |
 | `vendor/` | Pinned DSH runtime tarballs (`dsh-runtime/`), vendored upstream packaging inputs (`deepseek-harness/`), and Agents Anywhere build artifacts (`agents-anywhere/`) |
 
 ## Updates

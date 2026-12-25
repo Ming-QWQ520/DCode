@@ -11,9 +11,7 @@ const desktop = readJson('apps/desktop/package.json')
 const desktopReference = readJson('apps/desktop/upstream-reference.json')
 const shared = readJson('packages/shared/package.json')
 const ipcCarrier = readJson('packages/ipc-carrier/package.json')
-const fabric = readJson('plugins/community-fabric/package.json')
 const market = readJson('plugins/community-market/package.json')
-const tokensAnywhere = readJson('plugins/tokens-anywhere/package.json')
 
 const channel = upstream.channels?.[upstream.activeChannel]
 if (channel === undefined) fail('the active upstream channel is missing')
@@ -33,29 +31,21 @@ for (const [name, manifest] of [
   ['apps/desktop', desktop],
   ['packages/shared', shared],
   ['packages/ipc-carrier', ipcCarrier],
-  ['plugins/community-fabric', fabric],
   ['plugins/community-market', market],
-  ['@agents-anywhere/dsh-tokens-anywhere', tokensAnywhere],
 ]) {
   if (manifest.packageManager !== undefined) fail(`${name} must inherit the root Yarn release`)
 }
 if (desktop.name !== 'dcode-desktop' || desktop.private !== true) fail('the Desktop workspace must own the private dcode-desktop package')
 if (shared.name !== '@dcode/shared') fail('the shared workspace must own @dcode/shared')
-if (fabric.name !== 'dcode-community-fabric') fail('the Fabric workspace must own dcode-community-fabric')
 if (market.name !== 'dcode-community-market') fail('the market workspace must own dcode-community-market')
-if (tokensAnywhere.name !== '@agents-anywhere/dsh-tokens-anywhere') fail('the Tokens Anywhere workspace must own @agents-anywhere/dsh-tokens-anywhere')
 
 for (const legacyFile of [
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
   'apps/desktop/pnpm-lock.yaml',
   'apps/desktop/pnpm-workspace.yaml',
-  'plugins/community-fabric/pnpm-lock.yaml',
-  'plugins/community-fabric/pnpm-workspace.yaml',
   'plugins/community-market/pnpm-lock.yaml',
   'plugins/community-market/pnpm-workspace.yaml',
-  'plugins/tokens-anywhere/pnpm-lock.yaml',
-  'plugins/tokens-anywhere/pnpm-workspace.yaml',
 ]) {
   if (existsSync(resolve(root, legacyFile))) fail(`${legacyFile} must not exist`)
 }
@@ -66,9 +56,7 @@ if (existsSync(resolve(root, '.gitmodules'))) fail('the repository must not decl
 for (const [owner, manifest] of [
   ['root', workspace],
   ['desktop', desktop],
-  ['fabric', fabric],
   ['market', market],
-  ['tokens anywhere', tokensAnywhere],
 ]) {
   for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'resolutions']) {
     for (const [name, range] of Object.entries(manifest[field] ?? {})) {

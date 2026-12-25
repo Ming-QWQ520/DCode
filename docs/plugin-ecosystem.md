@@ -32,15 +32,10 @@ DCode 是这套方式的实践者：桌面壳以独立 Electron 宿主运行固�
 
 ## 从倡议走向可测试的 contract
 
-[DSH Community Fabric](../plugins/community-fabric/README.zh.md) 正在把这份愿景整理成可公开讨论的 Manifest、Capability、Host Descriptor 与事件 Draft。它目前只有文档，不是已经发布的标准或运行时；当前插件仍使用现有 DSH/Cordis 接口。
-
-Fabric 的 capability 首先用于兼容判断、用户确认和审计，不会把同进程 JavaScript 伪装成安全沙箱。只有具备真实隔离证据的 Host 才能声称权限被技术强制执行。
-
 市场已随 DCode 提供，可从官方插件页启用并管理插件。目录收录只代表符合目录规则，不等于安全审核或推荐。
 
 ## 如何参与
 
 - 在[插件开发](plugin-development.md)中了解插件如何编写。
-- 阅读并评论 [Community Fabric RFC 0001](../plugins/community-fabric/docs/rfcs/0001-plugin-manifest-capabilities-events.zh.md)。
 - 在[用户指南](user-guide.md)中了解如何安装和管理插件。
 - 通过 issue 和讨论区提出你对本倡议的意见。

@@ -40,7 +40,7 @@ apps/dsh-cli/          native `dcode` command-line entry
 packages/shared/       shared desktop modules (native pages, settings surface, recovery copy)
 packages/ipc-carrier/  IPC channel constants shared by main, preloads and shell pages
 packages/acp-bridge/   ACP bridging scaffold (no runtime yet)
-plugins/               DSH plugin bundles: community-market, community-fabric, tokens-anywhere
+plugins/               DSH plugin bundle: community-market (the only shipped plugin)
 vendor/                pinned DSH runtime tarballs and vendored upstream packaging inputs
 ```
 
@@ -56,13 +56,8 @@ vendor/                pinned DSH runtime tarballs and vendored upstream packagi
 - `packages/ipc-carrier/` owns the `dcode:*` channel constants every process reads.
 - `apps/dsh-cli/` exposes the `dcode` binary and loads `apps/desktop/lib/desktop-cli.js`.
 - `plugins/community-market/` owns the community-market shell that installs and manages DSH plugin
-  bundles.
-- `plugins/community-fabric/` owns the community interoperability RFC. Until schemas and a reviewed
-  reference adapter exist, it remains a private documentation scaffold and must not declare loadable
-  DSH or package entry points.
-- `plugins/tokens-anywhere/` owns the Anywhere account plugin, `@agents-anywhere/dsh-tokens-anywhere`:
-  Tokens Anywhere sign-in, its models and usage. No Desktop build loads it yet; the Host smokes
-  assert that it is not mounted. Keep its `@deepseek-ai/dsh*` peers on the desktop runtime version.
+  bundles. It is the only shipped plugin: every other external plugin was removed by product
+  decision, and new external plugin bundles must not be added back without a new product decision.
 
 ## Upstream runtime
 

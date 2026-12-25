@@ -1,6 +1,6 @@
 # DCode Plugin Development
 
-> **Do not confuse current APIs with a Draft:** this guide describes working DSH/Cordis and Desktop services. The manifest, capability, and unified event model in `plugins/community-fabric/` remains a [community RFC Draft](../plugins/community-fabric/README.md) and cannot yet be used as a dependency or release target.
+> **Note:** this guide describes working DSH/Cordis and Desktop services. DCode ships only the community plugin market; no other external plugins are bundled. Install additional plugins from the market when needed.
 
 ## Understand the two plugin layers
 
@@ -211,4 +211,4 @@ To that end we are starting a development-conventions initiative and hope it bec
 - **Declare clearly**: state the services and slots you depend on; do not rely on runtime coincidences.
 - **Compatibility first**: keep upgrades backward compatible and never break existing compositions.
 
-The manifesto is a living document that follows ecosystem practice and accepts community discussion and revisions. The plugin marketplace ships with DCode, so plugins following shared conventions are easier to discover, install, and evaluate for compatibility, making convention-driven development the beneficial choice for every author. See the [DSH plugin ecosystem manifesto](plugin-ecosystem.en.md) for the vision and [DSH Community Fabric](../plugins/community-fabric/README.md) for the proposed future interoperability contract.
+The manifesto is a living document that follows ecosystem practice and accepts community discussion and revisions. The plugin marketplace ships with DCode, so plugins following shared conventions are easier to discover, install, and evaluate for compatibility, making convention-driven development the beneficial choice for every author. See the [DSH plugin ecosystem manifesto](plugin-ecosystem.en.md) for the vision.

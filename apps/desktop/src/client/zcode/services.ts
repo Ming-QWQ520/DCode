@@ -89,6 +89,7 @@ export type ZcRemoteResult<T> = { ok: true; value: T } | { ok: false; error: { c
 /** The remote faces the ZCode-style pages call, as a cast of the real `ClientRemote`. */
 export interface ZcRemote {
   readonly session: { modelCatalog(): Promise<ZcRemoteResult<ZcModelCatalog>> }
+  readonly commands: { execute(sessionId: string, command: string, args: readonly string[]): Promise<ZcRemoteResult<unknown>> }
   readonly llm: { listConfigurableProviders(): Promise<ZcRemoteResult<readonly ZcProviderRow[]>> }
   readonly credentials: {
     describe(refs: readonly string[]): Promise<ZcRemoteResult<Record<string, unknown>>>
@@ -102,6 +103,28 @@ export interface ZcRemote {
 /** The real remote face, structurally cast for the ZCode-style pages. */
 export function zcRemote(ctx: Context): ZcRemote {
   return (ctx as unknown as { remote: ZcRemote }).remote
+}
+
+/**
+ * One session's projection faces, read off the official session binding. Faces are observable
+ * snapshot stores ({ getSnapshot, subscribe }); an unknown key answers a face whose snapshots
+ * stay undefined, so callers degrade gracefully when a projection bundle is not composed.
+ */
+export interface ZcSessionFaces {
+  readonly faceOf: (key: string) => ZcSnapshotStore<unknown>
+}
+
+/** Resolve a session's projection faces, or undefined without a bound session. */
+export function sessionFaces(ctx: Context, sessionId: string | undefined): ZcSessionFaces | undefined {
+  if (sessionId === undefined) return undefined
+  try {
+    const sessions = (ctx as unknown as { sessions?: { binding?(id: string): { session?: { projections?: ZcSessionFaces } } | undefined } }).sessions
+    const session = sessions?.binding?.(sessionId)?.session
+    const projections = session?.projections
+    return projections !== undefined && typeof projections.faceOf === 'function' ? projections : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** The real config-forms describe face, structurally cast. */

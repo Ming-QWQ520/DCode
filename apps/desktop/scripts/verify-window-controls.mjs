@@ -427,10 +427,12 @@ try {
   assert.equal(settingsNavScroll.overscrollBehaviorY, 'contain')
   assert.equal(settingsNavScroll.scrollbarGutter, 'stable')
   assert.equal(settingsNavScroll.paddingBottom, '12px')
-  assert.equal(settingsNavScroll.baseWidth, 164)
-  assert.equal(settingsNavScroll.baseHeight, 40)
-  assert.ok(settingsNavScroll.buttons.every(box => box.width === 164 && box.height === 40),
-    `Settings nav items must keep 164x40 geometry when overflowing: ${JSON.stringify(settingsNavScroll.buttons)}`)
+  // The DCode ZCode-style fullscreen settings owns the nav geometry: a 264px column with 8px
+  // padding carries 248x36 rows instead of the shipped centered dialog's 164x40.
+  assert.equal(settingsNavScroll.baseWidth, 248)
+  assert.equal(settingsNavScroll.baseHeight, 36)
+  assert.ok(settingsNavScroll.buttons.every(box => box.width === 248 && box.height === 36),
+    `Settings nav items must keep 248x36 geometry when overflowing: ${JSON.stringify(settingsNavScroll.buttons)}`)
   assert.ok(settingsNavScroll.scrollHeight > settingsNavScroll.clientHeight,
     `Settings nav list must overflow vertically: ${JSON.stringify(settingsNavScroll)}`)
   assert.ok(settingsNavScroll.scrollTop > 0,
