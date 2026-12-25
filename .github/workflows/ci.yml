@@ -500,7 +500,16 @@ jobs:
   # or a newer build replaces the assets that keep their names instead of accumulating releases.
   release:
     needs: [desktop-windows, desktop-linux, desktop-macos]
-    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && github.repository_owner == 'Ming-QWQ520'
+    # A failure (or cancellation) on one system must not leave the other systems' successful
+    # installers unreplaced: the release runs when at least one desktop job succeeded and
+    # publishes whatever this run built. A platform that did not build keeps its previous
+    # `latest` asset, and the release body says so instead of staying silent.
+    if: >-
+      always() &&
+      github.event_name != 'pull_request' &&
+      github.event_name != 'schedule' &&
+      github.repository_owner == 'Ming-QWQ520' &&
+      (needs.desktop-windows.result == 'success' || needs.desktop-linux.result == 'success' || needs.desktop-macos.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -509,24 +518,57 @@ jobs:
       actions: read
     steps:
       - name: Download the Windows installers
+        if: needs.desktop-windows.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: dcode-windows
           path: release/windows
       - name: Download the Linux installers
+        if: needs.desktop-linux.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: dcode-linux
           path: release/linux
       - name: Download the macOS installer
+        if: needs.desktop-macos.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: dcode-macos
           path: release/macos
       - name: List the release assets
         run: ls -lhR release
+      - name: Compose the release body
+        env:
+          WINDOWS: ${{ needs.desktop-windows.result }}
+          LINUX: ${{ needs.desktop-linux.result }}
+          MACOS: ${{ needs.desktop-macos.result }}
+        run: |
+          set -euo pipefail
+          {
+            echo "Unsigned CI build of DCode from \`${GITHUB_SHA}\` (\`${GITHUB_REF_NAME}\`)."
+            echo
+            echo "Build run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo '- Windows: `*-Setup.exe` (NSIS installer) and `*-Portable.zip` (portable archive)'
+            echo '- Linux: `*.AppImage` and `*.deb`'
+            echo '- macOS: `*.dmg`'
+            echo
+            echo '**The macOS build is unsigned and not notarized**, so Gatekeeper may refuse it. Right-click the'
+            echo 'application, choose Open, or clear the quarantine attribute with'
+            echo '`xattr -dr com.apple.quarantine /Applications/DCode.app` after copying it out of the DMG.'
+            echo 'Windows and Linux builds are unsigned as well; SmartScreen and package managers may warn.'
+            for entry in "Windows|$WINDOWS" "Linux|$LINUX" "macOS|$MACOS"; do
+              platform=${entry%%|*}
+              result=${entry##*|}
+              if [[ "$result" != 'success' ]]; then
+                echo "- $platform did not build in this run (${result}); its latest release asset is from an earlier build."
+              fi
+            done
+          } > release-body.md
       # `overwrite_files` deletes an asset with the same name before it uploads the new one, so every run
-      # replaces the previous build instead of failing or leaving stale files behind.
+      # replaces the previous build instead of failing or leaving stale files behind. A glob whose
+      # platform did not build matches nothing by design; the success gate above guarantees at least
+      # one platform uploaded its artifact, so unmatched patterns stay expected.
       - name: Publish the latest release
         uses: softprops/action-gh-release@v2
         with:
@@ -536,20 +578,8 @@ jobs:
           prerelease: false
           make_latest: true
           overwrite_files: true
-          fail_on_unmatched_files: true
-          body: |
-            Unsigned CI build of DCode from `${{ github.sha }}` (`${{ github.ref_name }}`).
-
-            Build run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-
-            - Windows: `*-Setup.exe` (NSIS installer) and `*-Portable.zip` (portable archive)
-            - Linux: `*.AppImage` and `*.deb`
-            - macOS: `*.dmg`
-
-            **The macOS build is unsigned and not notarized**, so Gatekeeper may refuse it. Right-click the
-            application, choose Open, or clear the quarantine attribute with
-            `xattr -dr com.apple.quarantine /Applications/DCode.app` after copying it out of the DMG.
-            Windows and Linux builds are unsigned as well; SmartScreen and package managers may warn.
+          fail_on_unmatched_files: false
+          body_path: release-body.md
           files: |
             release/windows/*
             release/linux/*
