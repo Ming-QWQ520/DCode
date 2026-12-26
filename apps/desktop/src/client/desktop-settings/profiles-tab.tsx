@@ -15,7 +15,7 @@ export function DesktopSettingsProfilesTab({ model }: { model: DesktopSettingsMo
   const {
     t, capabilities, tabSections, view, profileName, setProfileName, busy, loadFailed, aaStatus, restart,
     pendingProfileDelete, setPendingProfileDelete, load, profileBusy, createProfile, selectProfile, deleteProfile,
-    selectAa, 
+    selectAa,
   } = model
   return (
     <>
