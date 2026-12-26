@@ -52,7 +52,7 @@ async function stop() { await host.stop(true); host = undefined }
 try {
   const dir = manager.ensure('desktop')
   writeFileSync(join(dir, 'pnpm-workspace.yaml'), `storeDir: ${JSON.stringify(join(home, 'store'))}\n`)
-  manager.setFeatures('desktop', { remoteControl: true, market: true, dshMarket: true })
+  manager.setFeatures('desktop', { remoteControl: true, market: true })
   // Install only a local empty fixture. No catalog, registry or user profile is changed.
   const fixture = join(home, 'fixture-plugin')
   mkdirSync(fixture)
@@ -222,7 +222,7 @@ try {
     assert.equal(disabled.application, 'applied', JSON.stringify(disabled))
     console.log(`verify-host: optional bundle ${name} started its ${String(bundle.rows.length)} rows`)
   }
-  const packages = ['dcode-community-market', 'dshmarket', '@agents-anywhere/dsh-bridge-next']
+  const packages = ['dshmarket', '@agents-anywhere/dsh-bridge-next']
   for (const name of packages) {
     const bundle = (await rpc('listBundles')).find(row => row.name === name)
     assert.ok(bundle, JSON.stringify(bundle))
@@ -234,7 +234,7 @@ try {
     assert.equal((await rpc('listBundles')).find(row => row.name === name)?.enabled, false)
     await rpc('setBundleEnabled', { name, enabled: true })
   }
-  await rpc('setBundleEnabled', { name: packages[2], enabled: false })
+  await rpc('setBundleEnabled', { name: packages[1], enabled: false })
   await stop()
   ;({ origin, cookie } = await boot('desktop'))
   assert.equal((await rpc('create', { request: { path: workspacePath } }, 'workspace')).workspace.id, createdWorkspace.workspace.id)
@@ -249,114 +249,22 @@ try {
   assert.equal(activeSchedule?.enabled, true, `Schedule switch must re-enable: ${JSON.stringify(activeSchedule)}`)
   assert.equal(activeSchedule?.fiberPhase, 'active', JSON.stringify(activeSchedule))
   console.log('verify-host: Web-composed Schedule switch and restart persistence passed')
-  assert.deepEqual(manager.features('desktop'), { market: false, remoteControl: false, dshMarket: true })
-  assert.equal((await rpc('listPlugins')).some(row => row.moduleName === packages[2] && row.enabled), false)
-  await rpc('setBundleEnabled', { name: packages[2], enabled: true })
-  for (const name of packages.slice(1)) {
+  // dsh-market is the only market: the reconciled features record its enabled state under `market`.
+  assert.deepEqual(manager.features('desktop'), { market: true, remoteControl: false })
+  assert.equal((await rpc('listPlugins')).some(row => row.moduleName === packages[1] && row.enabled), false)
+  await rpc('setBundleEnabled', { name: packages[1], enabled: true })
+  for (const name of packages) {
     const row = (await rpc('listPlugins')).find(row => row.moduleName === name)
     assert.equal(row?.fiberPhase, 'active', JSON.stringify(row))
     assert.equal(row?.enabled, true, JSON.stringify(row))
   }
-  const aaRow = (await rpc('listPlugins')).find(row => row.moduleName === packages[2])
+  const aaRow = (await rpc('listPlugins')).find(row => row.moduleName === packages[1])
   const disabledRow = await rpc('setPluginEnabled', { id: aaRow.entryId, enabled: false })
   assert.equal(disabledRow.application, 'applied', JSON.stringify(disabledRow))
-  assert.equal((await rpc('listPlugins')).find(row => row.moduleName === packages[2])?.enabled, false)
+  assert.equal((await rpc('listPlugins')).find(row => row.moduleName === packages[1])?.enabled, false)
   const enabledRow = await rpc('setPluginEnabled', { id: aaRow.entryId, enabled: true })
   assert.equal(enabledRow.application, 'applied', JSON.stringify(enabledRow))
-  const selectedMarket = await rpc('setBundleEnabled', { name: packages[0], enabled: true })
-  assert.equal(selectedMarket.application, 'applied', JSON.stringify(selectedMarket))
   assert.deepEqual(manager.features('desktop'), { market: true, remoteControl: true })
-  assert.equal((await rpc('listPlugins')).some(row => row.moduleName === packages[1] && row.enabled), false)
-  const denied = await fetch(`${origin}/api/community-market/state`)
-  assert.equal(denied.status, 401)
-  const state = await fetch(`${origin}/api/community-market/state`, { headers: { cookie } })
-  assert.equal(state.status, 200, await state.clone().text())
-  const stateBody = await state.json()
-  assert.ok(Array.isArray(stateBody.sources))
-  assert.deepEqual(stateBody.desktopActions, { openTerminal: ['darwin', 'win32'].includes(process.platform) })
-  const nativeToken = 'fixture-native-request'
-  const call = async (path, body, expected = 200) => {
-    // Match the native session marker, including an absent Origin header.
-    const request = new Request(`dcode://app/api/community-market/${path}`, {
-      method: body === undefined ? 'GET' : 'POST',
-      headers: { 'content-type': 'application/json', 'x-dcode-renderer': nativeToken },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
-    const response = await forwardWebRequest(request, origin, cookie, nativeToken)
-    const result = await response.json()
-    assert.equal(response.status, expected, JSON.stringify(result))
-    return result
-  }
-  // Probe the real dshmarket update gate without updating or fetching a package.
-  await rpc('setBundleEnabled', { name: packages[1], enabled: true })
-  assert.deepEqual(manager.features('desktop'), { market: false, remoteControl: true, dshMarket: true })
-  for (const originHeader of [undefined, 'dcode://app']) {
-    const request = new Request('dcode://app/dsh-market/update', {
-      method: 'POST', body: JSON.stringify({ name: 'fixture-not-installed' }),
-      headers: { 'content-type': 'application/json', 'x-dcode-renderer': nativeToken,
-        ...(originHeader ? { origin: originHeader } : {}) },
-    })
-    const response = await forwardWebRequest(request, origin, cookie, nativeToken)
-    const payload = await response.json()
-    assert.equal(response.status, 400, JSON.stringify(payload))
-    assert.equal(payload.error, 'plugin is not installed')
-  }
-  const untrustedUpdate = await fetch(`${origin}/dsh-market/update`, {
-    method: 'POST', headers: { cookie, origin: 'https://example.invalid', 'content-type': 'application/json' }, body: '{}',
-  })
-  assert.equal(untrustedUpdate.status, 403)
-  await untrustedUpdate.body?.cancel()
-  await rpc('setBundleEnabled', { name: packages[0], enabled: true })
-  const builtIn = stateBody.builtIns[0]
-  assert.ok(builtIn)
-  const added = await call('sources', { action: 'add-builtin', key: builtIn.key })
-  const source = added.sources.find(item => item.builtInProviderKey === builtIn.key)
-  assert.ok(source)
-  const selected = await call('sources', { action: 'select', sourceRecordId: source.sourceRecordId })
-  assert.equal(selected.sources.find(item => item.sourceRecordId === source.sourceRecordId)?.enabled, true)
-  const deleted = await call('sources', { action: 'remove', sourceRecordId: source.sourceRecordId })
-  assert.equal(deleted.sources.some(item => item.sourceRecordId === source.sourceRecordId), false)
-  const marketInventory = (await call('installations')).installations
-  const fixtureInstallation = marketInventory.find(item => item.packageName === 'fixture-next-plugin')
-  assert.ok(fixtureInstallation?.enabled && fixtureInstallation.toggleable && fixtureInstallation.removable, JSON.stringify(fixtureInstallation))
-  // Official plugins and Desktop's own bundles belong to the official Plugins page; the Market lists community plugins only.
-  assert.deepEqual(marketInventory.filter(item => item.packageName !== 'fixture-next-plugin'), [], JSON.stringify(marketInventory))
-  // This invalid mutation must reach the existing schema gate, with no installation or external requests.
-  const mutation = await fetch(`${origin}/api/community-market/operations/preview`, {
-    method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: '{}',
-  })
-  assert.equal(mutation.status, 400, await mutation.text())
-  const crossOrigin = await fetch(`${origin}/api/community-market/operations/preview`, {
-    method: 'POST', headers: { cookie, origin: 'https://example.invalid', 'content-type': 'application/json' }, body: '{}',
-  })
-  assert.equal(crossOrigin.status, 403)
-  await crossOrigin.body?.cancel()
-  // Market toggles and removals run through the official manager and apply live; no restart request follows.
-  const disabledByMarket = await call('installations/enabled', { packageName: 'fixture-next-plugin', enabled: false })
-  assert.equal(disabledByMarket.application, 'applied', JSON.stringify(disabledByMarket))
-  assert.equal((await rpc('listBundles')).find(row => row.name === 'fixture-next-plugin')?.enabled, false)
-  assert.equal((await call('installations')).installations.find(item => item.packageName === 'fixture-next-plugin')?.enabled, false)
-  const enabledByMarket = await call('installations/enabled', { packageName: 'fixture-next-plugin', enabled: true })
-  assert.equal(enabledByMarket.application, 'applied', JSON.stringify(enabledByMarket))
-  await call('installations/enabled', { packageName: 'dcode-community-market', enabled: false }, 400)
-  await call('operations/preview', { action: 'uninstall', bundleId: 'fixture-next-plugin' }, 400)
-  const preview = await call('operations/preview', { action: 'uninstall', packageName: 'fixture-next-plugin' })
-  assert.equal(preview.packageName, 'fixture-next-plugin')
-  const removed = await call('operations/execute', { previewId: preview.previewId })
-  assert.equal(removed.packageName, 'fixture-next-plugin')
-  assert.equal(removed.application, 'applied', JSON.stringify(removed))
-  assert.equal(removed.restartToken, undefined)
-  assert.equal((await call('installations')).installations.some(item => item.packageName === 'fixture-next-plugin'), false)
-  assert.equal((await rpc('listBundles')).some(row => row.name === 'fixture-next-plugin' && row.installed), false)
-  const page = await fetch(`${origin}/`, { headers: { cookie } })
-  assert.equal(page.status, 200)
-  const html = await page.text()
-  assert.ok(html.includes('dcode-community-market'), 'Market client must appear in the boot manifest')
-  assert.ok(html.includes('"id":"dcode-desktop"'), 'DCode window controls must be a client boot entry')
-  assert.ok(html.includes('@agents-anywhere/dsh-bridge-next'), 'AA client must appear in the boot manifest')
-  assert.ok(html.includes('"id":"@deepseek-ai/dsh-client-ui-account-notifications"'), 'Account notification cards must be a client boot entry')
-  assert.ok(html.includes('globalThis["__DSH_ACCOUNT_NOTIFICATIONS_CONFIG__"]'), 'Account notifications must receive their polling interval')
-  assert.equal(html.includes('"id":"dshmarket"'), false, 'The other market client must be unloaded')
   const installedAgain = await rpc('installBundle', { spec: fixture })
   assert.equal(installedAgain.application, 'applied', JSON.stringify(installedAgain))
   assert.ok((await rpc('listBundles')).some(row => row.name === 'fixture-next-plugin' && row.installed && row.enabled && row.removable))
@@ -420,15 +328,11 @@ try {
   const switched = await boot(manager.active)
   ;({ origin, cookie } = switched)
   assert.equal(manager.active, 'work')
-  for (const name of ['dcode-community-market', 'dshmarket']) {
-    const row = (await rpc('listBundles')).find(bundle => bundle.name === name)
-    assert.ok(row && !row.enabled && row.readOnlyReason === undefined, `${name} must remain selectable while off`)
-  }
-  const enableMarket = await rpc('setBundleEnabled', { name: 'dcode-community-market', enabled: true })
+  const marketRow = (await rpc('listBundles')).find(bundle => bundle.name === 'dshmarket')
+  assert.ok(marketRow && !marketRow.enabled && marketRow.readOnlyReason === undefined, 'dshmarket must remain selectable while off')
+  const enableMarket = await rpc('setBundleEnabled', { name: 'dshmarket', enabled: true })
   assert.equal(enableMarket.application, 'applied', JSON.stringify(enableMarket))
-  const switchedState = await fetch(`${switched.origin}/api/community-market/state`, { headers: { cookie: switched.cookie } })
-  assert.equal(switchedState.status, 200)
-  await switchedState.body?.cancel()
+  assert.deepEqual(manager.features('work'), { remoteControl: false, market: true })
   await stop()
   // The official Computer Use bundle mounts a computer-use registry of its own; Computer Use (DCode)
   // keeps its registry in a separate realm, so both start.

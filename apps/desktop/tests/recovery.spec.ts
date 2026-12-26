@@ -68,7 +68,7 @@ it('omits shipped optional and official bundles from recovery while retaining th
   const path = join(directory, 'package.json')
   const manifest = JSON.parse(readFileSync(path, 'utf8'))
   manifest.dsh.profile.bundles.push(
-    '@agents-anywhere/dsh-bridge-next', 'dcode-community-market', 'dshmarket',
+    '@agents-anywhere/dsh-bridge-next', 'dshmarket',
     '@deepseek-ai/dsh-experimental-agent-team-profile',
     '@deepseek-ai/future-official-plugin',
     'third-party-plugin', '@community/example', 'third-party-plugin',
@@ -106,13 +106,13 @@ it('refuses a protected, unknown, or already-applied selection change', async ()
   const { directory, recovery } = fixture()
   const path = join(directory, 'package.json')
   const manifest = JSON.parse(readFileSync(path, 'utf8'))
-  manifest.dsh.profile.bundles.push('my-plugin', 'dcode-community-market')
+  manifest.dsh.profile.bundles.push('my-plugin', 'dshmarket')
   manifest.dependencies = { ...manifest.dependencies, 'my-plugin': '1.0.0' }
   writeFileSync(path, JSON.stringify(manifest))
   const before = readFileSync(path, 'utf8')
 
   for (const [name, selected] of [
-    ['dcode-community-market', false],
+    ['dshmarket', false],
     ['dcode-desktop', false],
     ['never-installed', false],
     ['my-plugin', true],

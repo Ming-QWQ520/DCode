@@ -51,6 +51,19 @@ function matchesSection(element: HTMLElement, section: string): boolean {
   return (SECTION_LABELS[section] ?? []).some(pattern => pattern.test(label))
 }
 
+/**
+ * Frameless platforms adopt the official windows-titlebar clearance mode: the layout, the
+ * dock strip and the dockkit hit tests all clear the 40px client caption band through the
+ * `data-windows-titlebar` contract instead of per-surface CSS overrides.
+ */
+export function installTitlebarClearance(platform: 'darwin' | 'win32' | 'linux'): () => void {
+  if (platform === 'darwin') return () => {}
+  const root = document.documentElement
+  root.dataset.windowsTitlebar = ''
+  root.style.setProperty('--dsh-windows-titlebar-height', '40px')
+  return () => { delete root.dataset.windowsTitlebar; root.style.removeProperty('--dsh-windows-titlebar-height') }
+}
+
 /** The platform the Desktop shell reported; frameless-chrome defaults follow it. */
 export function platformFromState(): 'darwin' | 'win32' | 'linux' {
   return platformFromUserAgent()
@@ -71,7 +84,7 @@ function platformFromUserAgent(): 'darwin' | 'win32' | 'linux' {
  */
 export function registerWithInjectedProps(
   ctx: Context,
-  options: { readonly name: string; readonly id?: string; readonly locale?: string; readonly priority?: number },
+  options: { readonly name: string; readonly id?: string; readonly order?: number; readonly locale?: string; readonly priority?: number },
   inject: (sessionId: string | undefined) => Record<string, unknown>,
   component: (props: never) => ReactElement,
 ): () => void {

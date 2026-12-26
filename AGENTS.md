@@ -3,7 +3,7 @@
 This repository owns DCode, a native desktop client for the DeepSeek Harness. The desktop is an
 Electron shell around a self-hosted DSH runtime and the official published Web frontend; it is not a
 Cordis plugin installed into someone else's harness. The DSH plugin ecosystem stays intact: user
-Profiles still load Cordis plugins, and the Community Market still installs them.
+Profiles still load Cordis plugins, and the bundled dsh-market still installs them.
 
 ## Prerequisites and setup
 
@@ -40,7 +40,7 @@ apps/dsh-cli/          native `dcode` command-line entry
 packages/shared/       shared desktop modules (native pages, settings surface, recovery copy)
 packages/ipc-carrier/  IPC channel constants shared by main, preloads and shell pages
 packages/acp-bridge/   ACP bridging scaffold (no runtime yet)
-plugins/               DSH plugin bundle: community-market (the only shipped plugin)
+plugins/               removed: the plugin market is the npm `dshmarket` bundle
 vendor/                pinned DSH runtime tarballs and vendored upstream packaging inputs
 ```
 
@@ -55,9 +55,9 @@ vendor/                pinned DSH runtime tarballs and vendored upstream packagi
   Keep its internal relative layout, because those files import each other by relative path.
 - `packages/ipc-carrier/` owns the `dcode:*` channel constants every process reads.
 - `apps/dsh-cli/` exposes the `dcode` binary and loads `apps/desktop/lib/desktop-cli.js`.
-- `plugins/community-market/` owns the community-market shell that installs and manages DSH plugin
-  bundles. It is the only shipped plugin: every other external plugin was removed by product
-  decision, and new external plugin bundles must not be added back without a new product decision.
+- The plugin market is the npm `dshmarket` bundle alone. The in-repo community-market shell and
+  every other external plugin were removed by product decision; no external plugin bundles may be
+  added back without a new product decision. `features.market` mounts dsh-market.
 
 ## Upstream runtime
 

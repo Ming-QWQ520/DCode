@@ -1364,7 +1364,7 @@ async function main(): Promise<void> {
           mode: 'compatibility', macosMaterial: 'off', windowsMaterial: 'off',
           openBrowser: runtime.preferences.browserAccess,
           networkExposure: runtime.preferences.browserAccess ? runtime.preferences.networkExposure : 'loopback',
-          market: features.market ? 'community-market' : features.dshMarket ? 'dsh-market' : features.officialMarket ? 'official-market' : 'disabled', aaEnabled: features.remoteControl,
+          market: features.market ? 'dsh-market' : features.officialMarket ? 'official-market' : 'disabled', aaEnabled: features.remoteControl,
           notifications: { enabled: true, notifyOnTurnCompletion: true, notifyOnTurnFailure: true, notifyOnJobCompletion: false, notifyOnJobFailure: false, notifyOnScheduleCompletion: true, notifyOnScheduleFailure: true } } }
     }
     if (value.action === 'dismiss-account') {

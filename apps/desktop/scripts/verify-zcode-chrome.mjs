@@ -146,9 +146,11 @@ try {
   const islandCheck = await whale.evaluate(element => {
     const box = element.getBoundingClientRect()
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    const chain = []
+    for (let node = hit; node !== null && chain.length < 8; node = node.parentElement) chain.push(`${node.tagName}.${String(node.className).slice(0, 36)}`)
     return { hitInside: hit !== null && (hit === element || element.contains(hit) || hit.contains(element)),
       region: getComputedStyle(element).getPropertyValue('-webkit-app-region'),
-      above: Number(getComputedStyle(element).zIndex) >= 60 }
+      above: Number(getComputedStyle(element).zIndex) >= 60, box: `${box.x},${box.y} ${box.width}x${box.height}`, chain }
   })
   assert.equal(islandCheck.hitInside, true, JSON.stringify(islandCheck))
   assert.equal(islandCheck.above, true, JSON.stringify(islandCheck))
@@ -174,6 +176,13 @@ try {
   await modelPill.waitFor()
   const ring = page.locator('[data-testid="desktop-context-ring"]')
   await ring.waitFor()
+  // The model selector is interactive: clicking it opens the searchable model popover.
+  await modelPill.click()
+  const modelPopover = page.locator('.zcPopover[aria-label="选择模型"]')
+  await modelPopover.waitFor()
+  assert.ok(await modelPopover.getByRole('button', { name: '管理模型' }).isVisible())
+  await page.keyboard.press('Escape')
+  await modelPopover.waitFor({ state: 'hidden' })
   const ringOrder = await ring.evaluate((element, pillSelector) => {
     const pill = document.querySelector(pillSelector)
     return pill !== null && (pill.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING) !== 0
@@ -228,9 +237,45 @@ try {
     const toggle = document.querySelector('[data-testid="desktop-rightbar-toggle"]')
     return toggle !== null && toggle.getAttribute('aria-label') === '收起右侧边栏'
   })
+  // The dock's own tab strip paints above the caption band: its tabs stay clickable. The
+  // dockkit keeps two strips (docked and fullscreen); only the one on screen is under test.
+  const findVisibleStrip = () => page.evaluate(() => {
+    const strip = [...document.querySelectorAll('[data-dockkit-strip][data-window-drag]')]
+      .find(candidate => {
+        const box = candidate.getBoundingClientRect()
+        return box.width > 40 && box.x >= 0 && box.x + 40 <= window.innerWidth && box.bottom > 0
+      })
+    if (strip === undefined) return null
+    const box = strip.getBoundingClientRect()
+    // The tabs sit on the strip's LEFT run; the caption cluster owns the strip's far right.
+    const hit = document.elementFromPoint(box.x + 24, box.y + box.height / 2)
+    return { inside: hit !== null && strip.contains(hit),
+      stripBox: Math.round(box.x) + ',' + Math.round(box.y) + ' ' + Math.round(box.width) + 'x' + Math.round(box.height) }
+  })
+  await page.waitForFunction(() => {
+    const strip = [...document.querySelectorAll('[data-dockkit-strip][data-window-drag]')]
+      .find(candidate => {
+        const box = candidate.getBoundingClientRect()
+        return box.width > 40 && box.x >= 0 && box.x + 40 <= window.innerWidth && box.bottom > 0
+      })
+    return strip !== undefined
+  })
+  const stripHit = await findVisibleStrip()
+  assert.ok(stripHit !== null && stripHit.inside, JSON.stringify(stripHit))
   await page.screenshot({ path: join(screenshots, 'zcode-rightbar-open.png'), animations: 'disabled' })
   await rightbar.click()
   await paneStrip.waitFor({ state: 'hidden' })
+
+  // The permanent workspace tree lives at the bottom of the left sidebar.
+  const tree = page.locator('[data-testid="desktop-workspace-tree"]')
+  await tree.waitFor({ state: 'visible' })
+  // Expand the workspace root: its listing loads through the workspace-files service.
+  await tree.locator('.zcTreeRoot').click()
+  await page.waitForFunction(() => {
+    const body = document.querySelector('[data-testid="desktop-workspace-tree"] .zcWorkspaceTreeBody')
+    return body !== null && body.querySelectorAll('.zcTreeRow[data-kind="file"], .zcTreeRow[data-kind="directory"]').length > 0
+  })
+  await page.screenshot({ path: join(screenshots, 'zcode-workspace-tree.png'), animations: 'disabled' })
 
   // ── The settings surface goes fullscreen ZCode-style ──
   await page.evaluate(() => window.__nextTestOpenSettings('general'))
@@ -239,8 +284,17 @@ try {
 
   const dialogBox = await settingsDialog.boundingBox()
   assert.ok(dialogBox !== null, 'the settings dialog must be visible')
+  // Fullscreen: the settings cover the whole window, caption band included.
   assert.ok(Math.abs(dialogBox.x) < 1 && Math.abs(dialogBox.width - 1280) < 1, JSON.stringify(dialogBox))
-  assert.ok(Math.abs(dialogBox.y - 40) < 1 && Math.abs(dialogBox.height - 800) < 1, JSON.stringify(dialogBox))
+  assert.ok(Math.abs(dialogBox.y) < 1 && Math.abs(dialogBox.height - 840) < 1, JSON.stringify(dialogBox))
+  // The caption cluster paints above the fullscreen settings and keeps the window closable.
+  const chromeHit = await page.evaluate(() => {
+    const button = document.querySelector('[data-dcode-chrome] [data-window-control="close"]')
+    const box = button.getBoundingClientRect()
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    return hit !== null && (hit === button || button.contains(hit))
+  })
+  assert.equal(chromeHit, true, 'the caption cluster must stay clickable over the settings')
   const back = settingsDialog.getByRole('button', { name: /^(返回工作区|Back to workspace)$/ })
   assert.equal(await back.count(), 1)
   const search = settingsDialog.locator('[data-testid="desktop-settings-search"]')

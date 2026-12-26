@@ -52,7 +52,7 @@ corepack yarn check      # 完整的无图形界面门禁
 发布相关：
 
 ```bash
-corepack yarn market:prepare     # 从 npm 刷新 dshmarket 并打桌面兼容补丁
+corepack yarn market:prepare     # 从 npm 刷新 dsh-market 并打桌面兼容补丁
 corepack yarn aa:prepare-release # 构建最新 Agents Anywhere main（远程控制）
 corepack yarn dist:win           # Windows 安装包
 corepack yarn dist:mac           # macOS 应用
@@ -68,7 +68,6 @@ corepack yarn dist:linux         # Linux AppImage / deb
 | `packages/shared/` | 共享桌面模块（原生页面、设置界面、恢复文案） |
 | `packages/ipc-carrier/` | 主进程、preload 与壳页面共用的 IPC 通道常量 |
 | `packages/acp-bridge/` | ACP 桥接脚手架（暂无运行时实现） |
-| `plugins/community-market/` | 社区市场的发现与插件包安装管理 |
 | `vendor/` | 固定版本的 DSH 运行时 tarball（`dsh-runtime/`）、vendored 上游打包输入（`deepseek-harness/`）与 Agents Anywhere 构建产物（`agents-anywhere/`） |
 
 ## 更新

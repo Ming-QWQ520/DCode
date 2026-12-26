@@ -30,7 +30,7 @@ const nodes = (value: unknown): Node[] => Array.isArray(value) ? value.flatMap(n
 const named = (tree: unknown, name: string): Node[] => nodes(tree).filter(node => typeof node.type === 'function' && node.type.name === name)
 const render = (node: Node): Node => (node.type as (props: Node['props']) => Node)(node.props)
 const oarSubagents: OfficialBundleCard | undefined = OFFICIAL_OAR_SUBAGENTS
-const BASE_BUNDLES = ['dcode-community-market', 'dshmarket', '@agents-anywhere/dsh-bridge-next']
+const BASE_BUNDLES = ['dshmarket', '@agents-anywhere/dsh-bridge-next']
 
 /** Register the Plugins overview against a Host whose official manager lists these bundles. */
 function overview(packages: { name: string; enabled: boolean; readOnlyReason?: string }[]) {

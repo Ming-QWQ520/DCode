@@ -20,7 +20,7 @@ export async function verifyDesktopOnboardingBrowser({ url, cookie, headers }) {
   const input = {
     profileName: 'desktop', appVersion: '2.0.14', platform: 'darwin',
     mode: 'compatibility', macosMaterial: 'off', windowsMaterial: 'off',
-    openBrowser: false, networkExposure: 'loopback', market: 'community-market', aaEnabled: false,
+    openBrowser: false, networkExposure: 'loopback', market: 'dsh-market', aaEnabled: false,
     notifications: { enabled: true, notifyOnTurnCompletion: true, notifyOnTurnFailure: true, notifyOnJobCompletion: false, notifyOnJobFailure: false },
   }
   try {

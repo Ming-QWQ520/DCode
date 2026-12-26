@@ -45,17 +45,14 @@ const channelVersions = CHANNELS.map((name) => {
   return sourceVersion
 })
 const otherVersions = CHANNELS.flatMap((name, index) => name === channel ? [] : [channelVersions[index]])
-const marketPath = join(root, 'plugins/community-market', 'package.json')
 const desktopPath = join(root, 'apps/desktop', 'package.json')
 const pluginPaths = [
   desktopPath,
-  marketPath,
 ]
 // The desktop loads the market bundle, and dsh 0.2 refuses a bundle whose dsh
 // peers exclude the running runtime, so its peers accept the runtime version
 // while its build dependencies follow the desktop channel.
-const marketPeerRange = [...new Set(channelVersions)].join(' || ')
-const expectedRange = (path, field) => path === marketPath && field === 'peerDependencies' ? marketPeerRange : version
+const expectedRange = (path, field) => version
 const version = upstream.sourceVersion
 if (!isSafeVersion(version)) {
   fail(`unsafe source version ${JSON.stringify(version)}`)

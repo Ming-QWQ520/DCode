@@ -75,7 +75,6 @@ corepack yarn dist:linux         # Linux AppImage / deb
 | `packages/shared/` | Shared desktop modules (native pages, settings surface, recovery copy) |
 | `packages/ipc-carrier/` | IPC channel constants shared by main, preloads and shell pages |
 | `packages/acp-bridge/` | ACP bridging scaffold (no runtime yet) |
-| `plugins/community-market/` | Community plugin discovery and managed package operations |
 | `vendor/` | Pinned DSH runtime tarballs (`dsh-runtime/`), vendored upstream packaging inputs (`deepseek-harness/`), and Agents Anywhere build artifacts (`agents-anywhere/`) |
 
 ## Updates

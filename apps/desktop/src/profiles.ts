@@ -22,11 +22,10 @@ const NEXT_BUNDLE_PATCH = fileURLToPath(new URL('../cordis.patch.yml', import.me
 /** How long removing on-demand bundles of another DSH release may hold up a Host start; pnpm runs offline. */
 const ON_DEMAND_REMOVAL_TIMEOUT_MS = 30_000
 export const AA_PACKAGE = '@agents-anywhere/dsh-bridge-next'
-export const COMMUNITY_MARKET_PACKAGE = 'dcode-community-market'
 export const DSH_MARKET_PACKAGE = 'dshmarket'
 export const OFFICIAL_MARKET_PACKAGE = '@deepseek-ai/dsh-experimental-plugin-market-bundle'
 /** Legacy shell shape, now projected from the standard Profile bundle selection. */
-export interface Features { remoteControl: boolean; market: boolean; dshMarket?: boolean; officialMarket?: boolean }
+export interface Features { remoteControl: boolean; market: boolean; officialMarket?: boolean }
 export interface OnboardingChoices { features: Features; computerUse: boolean }
 export const DEFAULT_FEATURES: Readonly<Features> = { remoteControl: false, market: false }
 
@@ -45,9 +44,11 @@ interface ProfileManifest {
 }
 
 function applyFeatures(manifest: ProfileManifest, features: Features): void {
-  const optional = [AA_PACKAGE, COMMUNITY_MARKET_PACKAGE, DSH_MARKET_PACKAGE, OFFICIAL_MARKET_PACKAGE]
+  // The plugin market is dsh-market only: the `market` feature mounts it, and the retired
+  // community-market bundle leaves no trace in any Profile composition.
+  const optional = [AA_PACKAGE, 'dcode-community-market', DSH_MARKET_PACKAGE, OFFICIAL_MARKET_PACKAGE]
   manifest.dsh.profile.bundles = [...manifest.dsh.profile.bundles.filter(name => !optional.includes(name)),
-    ...(features.market ? [COMMUNITY_MARKET_PACKAGE] : []), ...(features.dshMarket ? [DSH_MARKET_PACKAGE] : []),
+    ...(features.market ? [DSH_MARKET_PACKAGE] : []),
     ...(features.officialMarket ? [OFFICIAL_MARKET_PACKAGE] : []), ...(features.remoteControl ? [AA_PACKAGE] : [])]
   manifest.dsh.dcodePlugins = 1
 }
@@ -63,14 +64,14 @@ export function profileName(value: unknown): string {
 export function parseFeatures(value: unknown): Features {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Invalid DCode features')
   const features = value as Record<string, unknown>
+  // `dshMarket` is accepted from older feature files but no longer surfaces: the market
+  // feature is dsh-market only.
   if (typeof features.remoteControl !== 'boolean' || typeof features.market !== 'boolean'
-    || (features.dshMarket !== undefined && typeof features.dshMarket !== 'boolean')
     || (features.officialMarket !== undefined && typeof features.officialMarket !== 'boolean')
     || Object.keys(features).some(key => !['remoteControl', 'market', 'dshMarket', 'officialMarket'].includes(key))) throw new Error('Invalid DCode features')
   return {
     remoteControl: features.remoteControl,
     market: features.market,
-    ...(features.dshMarket ? { dshMarket: true } : {}),
     ...(features.officialMarket ? { officialMarket: true } : {}),
   }
 }
@@ -162,8 +163,7 @@ export class DcodeProfiles {
     const manifest = this.manifest(name)
     if (manifest.dsh.dcodePlugins === 1 || !manifest.dsh.profile.bundles.includes('dcode-desktop')) {
       const bundles = manifest.dsh.profile.bundles
-      return { remoteControl: bundles.includes(AA_PACKAGE), market: bundles.includes(COMMUNITY_MARKET_PACKAGE),
-        ...(bundles.includes(DSH_MARKET_PACKAGE) ? { dshMarket: true } : {}),
+      return { remoteControl: bundles.includes(AA_PACKAGE), market: bundles.includes(DSH_MARKET_PACKAGE) || bundles.includes('dcode-community-market'),
         ...(bundles.includes(OFFICIAL_MARKET_PACKAGE) ? { officialMarket: true } : {}) }
     }
     const file = join(this.directory(name), 'dcode.features.json')
@@ -204,7 +204,6 @@ export class DcodeProfiles {
         || Object.keys(value).some(key => !['features', 'computerUse'].includes(key))) throw new Error('Invalid onboarding choices')
       const choices = value as Record<string, unknown>
       const features = parseFeatures(choices.features)
-      if (features.market && features.dshMarket) throw new Error('Select only one plugin market')
       if (typeof choices.computerUse !== 'boolean') throw new Error('Invalid Computer Use choice')
       originalPatch = readPrivateFile(patchPath)
       nextPatch = computerUsePatch(originalPatch ?? '[]\n', choices.computerUse).text
@@ -232,8 +231,7 @@ export class DcodeProfiles {
     if (manifest.dsh.dcodePlugins === 1) return
     this.setFeatures(name, {
       ...this.features(name),
-      dshMarket: manifest.dsh.profile.bundles.includes(DSH_MARKET_PACKAGE),
-      officialMarket: manifest.dsh.profile.bundles.includes(OFFICIAL_MARKET_PACKAGE),
+        officialMarket: manifest.dsh.profile.bundles.includes(OFFICIAL_MARKET_PACKAGE),
     })
   }
   /**

@@ -2,15 +2,13 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const require = createRequire(join(root, 'package.json'))
 for (const file of ['lib/main.js', 'lib/host.js', 'lib/client.js', 'lib/preload-app.cjs', 'lib/preload-shell.cjs', 'lib/preload-platform-account.cjs']) {
   if (!existsSync(join(root, file))) throw new Error('Run corepack yarn dev:next from the repository root to build DCode first.')
 }
-const market = dirname(require.resolve('dcode-community-market/package.json'))
-if (!existsSync(join(market, 'lib/client.js'))) throw new Error('Build the Community Market first: corepack yarn workspace dcode-community-market build')
 const electron = require('electron')
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE

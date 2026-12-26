@@ -22,8 +22,6 @@ Ordinary users can start with the [user guide](user-guide.en.md) and never need 
 | --- | --- |
 | [Plugin ecosystem manifesto](plugin-ecosystem.en.md) | The vision of an open, composable, sustainable plugin ecosystem and its three principles |
 | [Plugin development](plugin-development.en.md) | Ordinary DSH plugins, DCode services, compatibility, and lifecycle |
-| [Community Market design](../plugins/community-market/README.md) | The shipped market shell, extensible catalog sources, user selection, install confirmation, and safety boundary |
-| [Market catalog provider contract](../plugins/community-market/docs/catalog-provider-contract.md) | Schemas, query parameters, multi-source behavior, and adapter rules |
 | [Architecture](architecture.en.md) | Electron, Host, the Web carrier, profiles, and packaging |
 | [Package reference](../apps/desktop/README.md) | Detailed build, runtime, release, and limitation notes |
 

@@ -22,8 +22,6 @@
 | --- | --- |
 | [插件生态倡议书](plugin-ecosystem.md) | 开放、可组合、可持续的插件生态愿景与三条原则 |
 | [插件开发](plugin-development.md) | 普通 DSH 插件、DCode 服务、兼容模式和生命周期 |
-| [Community Market 设计](../plugins/community-market/README.zh.md) | 已实现的市场壳、可扩展目录来源、用户选择、安装确认和安全边界 |
-| [Market 目录提供方合同](../plugins/community-market/docs/catalog-provider-contract.zh.md) | Schema、query 参数、多来源和适配器规范 |
 | [架构说明](architecture.md) | Electron、Host、Web carrier、profile 和打包之间的关系 |
 | [包级参考](../apps/desktop/README.md) | 完整的构建、运行、发布和已知限制 |
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, expect, it, vi } from 'vitest'
 import { composeEntries, getDshRuntimeVersion, loadOverlayPatches, loadProfileDirectory, type ProfilePnpmInvocation } from '@deepseek-ai/dsh-app-boot'
 import { ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES } from '../src/upstream-family.ts'
-import { AA_PACKAGE, COMMUNITY_MARKET_PACKAGE, DSH_MARKET_PACKAGE, loadDcodeProfile, NEXT_PACKAGE, DcodeProfiles, OFFICIAL_MARKET_PACKAGE, profileName, readDcodeProfilePatches, WEB_BUNDLES } from '../src/profiles.ts'
+import { AA_PACKAGE, DSH_MARKET_PACKAGE, loadDcodeProfile, NEXT_PACKAGE, DcodeProfiles, OFFICIAL_MARKET_PACKAGE, profileName, readDcodeProfilePatches, WEB_BUNDLES } from '../src/profiles.ts'
 import { DEFAULT_OFFICIAL_MARKET_INDEX_URL } from '../src/profile-plugin-market.ts'
 import * as privateFiles from '../src/private-files.ts'
 import * as linkProjections from '@dcode/shared/link-projections.ts'
@@ -25,7 +25,7 @@ it('starts fresh homes with desktop and preserves an explicitly selected legacy 
   manager.ensure(manager.active)
   expect(manager.features('desktop')).toEqual({ remoteControl: false, market: false })
   expect(JSON.parse(readFileSync(join(manager.directory('desktop'), 'package.json'), 'utf8')).dsh.profile.bundles)
-    .not.toContain(COMMUNITY_MARKET_PACKAGE)
+    .not.toContain('dcode-community-market')
   expect(manager.list()).toEqual(['default', 'desktop'])
   expect(readFileSync(join(legacy, 'package.json'), 'utf8')).toBe(original)
   manager.select('default')
@@ -38,7 +38,7 @@ it('opens an existing Web Profile without recording a DCode bundle for other lau
   const path = join(dir, 'package.json')
   const original = JSON.parse(readFileSync(path, 'utf8'))
   original.dsh.profile.bundles = original.dsh.profile.bundles.filter((name: string) =>
-    name !== 'dcode-desktop' && name !== COMMUNITY_MARKET_PACKAGE)
+    name !== 'dcode-desktop' && name !== 'dcode-community-market')
   delete original.dsh.dcodePlugins
   delete original.dsh.dcodeScheduleBundle
   original.custom = 'stable-setting'
@@ -93,7 +93,7 @@ it('records onboarding per Profile together with its plugin choices and retains 
   manifest.custom = 'keep'
   writeFileSync(file, JSON.stringify(manifest))
   expect(manager.onboardingRequired('desktop')).toBe(true)
-  manager.finishOnboarding('desktop', { features: { market: false, dshMarket: true, remoteControl: true }, computerUse: true })
+  manager.finishOnboarding('desktop', { features: { market: true, remoteControl: true }, computerUse: true })
   const reread = new DcodeProfiles(manager.home)
   reread.ensure('desktop')
   expect(reread.onboardingRequired('desktop')).toBe(false)
@@ -102,7 +102,7 @@ it('records onboarding per Profile together with its plugin choices and retains 
   reread.dismissAccountSetup('desktop')
   expect(new DcodeProfiles(manager.home).accountSetupPending('desktop')).toBe(false)
   expect(reread.onboardingRequired('work')).toBe(true)
-  expect(reread.features('desktop')).toEqual({ market: false, dshMarket: true, remoteControl: true })
+  expect(reread.features('desktop')).toEqual({ market: true, remoteControl: true })
   expect(reread.computerUseEnabled('desktop')).toBe(true)
   expect(reread.computerUseEnabled('work')).toBe(false)
   expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
@@ -122,7 +122,7 @@ it('enables the official custom plugin market bundle and preconfigures the built
   expect(manager.features('desktop')).toEqual({ market: false, officialMarket: true, remoteControl: false })
   const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   expect(manifest.dsh.profile.bundles).toContain(OFFICIAL_MARKET_PACKAGE)
-  expect(manifest.dsh.profile.bundles).not.toContain(COMMUNITY_MARKET_PACKAGE)
+  expect(manifest.dsh.profile.bundles).not.toContain('dcode-community-market')
   expect(manifest.dsh.profile.bundles).not.toContain(DSH_MARKET_PACKAGE)
   const saved = readFileSync(patchPath, 'utf8')
   expect(saved).toContain('# keep comment')
@@ -131,20 +131,20 @@ it('enables the official custom plugin market bundle and preconfigures the built
   expect(rows.find(row => row.id === 'plugin-market')?.config).toEqual({
     indexes: [DEFAULT_OFFICIAL_MARKET_INDEX_URL, 'https://example.com/custom-index.json'],
   })
-  manager.finishOnboarding('desktop', { features: { market: false, dshMarket: true, officialMarket: true, remoteControl: false }, computerUse: false })
-  expect(manager.features('desktop')).toEqual({ market: false, dshMarket: true, officialMarket: true, remoteControl: false })
+  manager.finishOnboarding('desktop', { features: { market: true, officialMarket: true, remoteControl: false }, computerUse: false })
+  expect(manager.features('desktop')).toEqual({ market: true, officialMarket: true, remoteControl: false })
 })
 
 it('skips onboarding without changing current choices, while a recreated Profile starts fresh', () => {
   const manager = profiles()
   const dir = manager.create('work')
-  manager.setFeatures('work', { market: false, dshMarket: true, remoteControl: true })
+  manager.setFeatures('work', { market: true, remoteControl: true })
   const patch = '# existing choice\n- id: computer-use-cua-driver-native\n  disabled: false\n'
   writeFileSync(join(dir, 'cordis.patch.yml'), patch)
   manager.finishOnboarding('work')
   expect(manager.accountSetupPending('work')).toBe(false)
   expect(manager.onboardingRequired('work')).toBe(false)
-  expect(manager.features('work')).toEqual({ market: false, dshMarket: true, remoteControl: true })
+  expect(manager.features('work')).toEqual({ market: true, remoteControl: true })
   expect(readFileSync(join(dir, 'cordis.patch.yml'), 'utf8')).toBe(patch)
   expect(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).dsh.dcodeOnboarding.outcome).toBe('skipped')
   rmSync(dir, { recursive: true })
@@ -154,7 +154,6 @@ it('skips onboarding without changing current choices, while a recreated Profile
 })
 
 it.each([
-  { market: true, dshMarket: true, remoteControl: false },
   { market: true, remoteControl: 'yes' },
   { market: false, remoteControl: false, extra: true },
 ])('leaves onboarding incomplete and configuration untouched on invalid choices %j', value => {
@@ -347,11 +346,11 @@ it.each(['desktop', 'work', 'default'])('offers the Browser in %s without enabli
 it('composes optional AA and Market while retaining the official Web layout', () => {
   const manager = profiles()
   const dir = manager.ensure('desktop')
-  manager.setFeatures('desktop', { remoteControl: true, market: true, dshMarket: true })
+  manager.setFeatures('desktop', { remoteControl: true, market: true })
   const profile = loadDcodeProfile(dir, manager.home)
   const rows = composeEntries([...profile.layers.map(layer => layer.patches), loadOverlayPatches('next', join(dir, 'dcode.cordis.patch.json'))])
   expect(rows.some(row => row.name === AA_PACKAGE && !row.disabled)).toBe(true)
-  expect(rows.some(row => row.name === COMMUNITY_MARKET_PACKAGE && !row.disabled)).toBe(true)
+  expect(rows.some(row => row.name === 'dcode-community-market')).toBe(false)
   expect(rows.some(row => row.name === DSH_MARKET_PACKAGE && !row.disabled)).toBe(true)
   expect(rows.some(row => row.id === 'ui-layout' && !row.disabled)).toBe(true)
   expect(rows.some(row => row.name === '@deepseek-ai/dsh-computer-use' && !row.disabled)).toBe(true)
@@ -362,7 +361,7 @@ it('composes optional AA and Market while retaining the official Web layout', ()
     join(dir, 'dcode.cordis.patch.json')]
   const reread = readDcodeProfilePatches(dir, manager.home, overlays)
   const reconciled = composeEntries([reread])
-  expect(reconciled.some(row => row.name === 'dcode-community-market' && !row.disabled)).toBe(true)
+  expect(reconciled.some(row => row.name === 'dshmarket' && !row.disabled)).toBe(true)
   expect(reconciled.find(row => row.id === 'webserver')?.disabled).toBe(true)
   expect(reconciled.some(row => row.name === 'dcode-desktop/webserver' && !row.disabled)).toBe(true)
   writeFileSync(profile.patchPath, '- id: ui-sidebar-browser\n  disabled: true\n- id: computer-use-cua-driver-native\n  disabled: false\n')
@@ -374,7 +373,7 @@ it('composes optional AA and Market while retaining the official Web layout', ()
   expect(pending.find(row => row.id === 'ui-sidebar-browser')?.disabled).toBe(false)
   manager.setFeatures('desktop', { remoteControl: false, market: false })
   const disabled = composeEntries([...loadDcodeProfile(dir, manager.home).layers.map(layer => layer.patches), loadOverlayPatches('next', join(dir, 'dcode.cordis.patch.json'))])
-  expect(disabled.some(row => !row.disabled && (row.name === AA_PACKAGE || row.name === 'dcode-community-market'))).toBe(false)
+  expect(disabled.some(row => !row.disabled && (row.name === AA_PACKAGE || row.name === 'dshmarket'))).toBe(false)
 })
 
 it('shares AA defaults across Profiles and replaces legacy generated state overrides', () => {
@@ -436,7 +435,7 @@ it('migrates legacy switches once and preserves later official plugin selections
   writeFileSync(file, JSON.stringify(manifest))
   writeFileSync(join(dir, 'dcode.features.json'), JSON.stringify({ market: false, remoteControl: true }))
   manager.ensure('desktop')
-  expect(manager.features('desktop')).toEqual({ market: false, remoteControl: true, dshMarket: true })
+  expect(manager.features('desktop')).toEqual({ market: false, remoteControl: true })
   const migrated = JSON.parse(readFileSync(file, 'utf8'))
   expect(migrated).toMatchObject({ dependencies: manifest.dependencies, custom: 'keep' })
   expect(migrated.dsh.profile.bundles).not.toContain('dcode-desktop')
@@ -444,11 +443,11 @@ it('migrates legacy switches once and preserves later official plugin selections
     .not.toContain('dcode-desktop')
   expect(readdirSync(join(manager.home, 'recovery'))).toHaveLength(1)
   // The official manager writes the bundle list, with no shell feature flag write.
-  migrated.dsh.profile.bundles = [...WEB_BUNDLES, COMMUNITY_MARKET_PACKAGE, DSH_MARKET_PACKAGE]
+  migrated.dsh.profile.bundles = [...WEB_BUNDLES, 'dcode-community-market', DSH_MARKET_PACKAGE]
   writeFileSync(file, JSON.stringify(migrated))
   manager.ensure('desktop')
   loadDcodeProfile(dir, manager.home)
-  expect(manager.features('desktop')).toEqual({ market: true, remoteControl: false, dshMarket: true })
+  expect(manager.features('desktop')).toEqual({ market: true, remoteControl: false })
   const overlay = JSON.parse(readFileSync(join(dir, 'dcode.cordis.patch.json'), 'utf8'))
   expect(overlay.every((row: object) => !Object.hasOwn(row, 'disabled'))).toBe(true)
   manager.create('work')
@@ -463,14 +462,14 @@ it('never reselects a disabled dependency across a feature change', () => {
   manifest.dependencies = { 'my-plugin': '1.0.0' }
   writeFileSync(file, JSON.stringify(manifest))
 
-  manager.finishOnboarding('desktop', { features: { market: false, dshMarket: true, remoteControl: true }, computerUse: false })
+  manager.finishOnboarding('desktop', { features: { market: true, remoteControl: true }, computerUse: false })
 
   const after = JSON.parse(readFileSync(file, 'utf8'))
   expect(after.dsh.profile.bundles).not.toContain('my-plugin')
   expect(after.dependencies['my-plugin']).toBe('1.0.0')
   expect(after.dsh.profile.bundles).toContain(DSH_MARKET_PACKAGE)
   expect(after.dsh.profile.bundles).toContain(AA_PACKAGE)
-  expect(after.dsh.profile.bundles).not.toContain(COMMUNITY_MARKET_PACKAGE)
+  expect(after.dsh.profile.bundles).not.toContain('dcode-community-market')
 })
 
 /** A Profile an earlier DCode left behind: marker 1 after rc.2 selected the bundle, none before. */

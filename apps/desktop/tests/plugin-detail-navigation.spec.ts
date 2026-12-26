@@ -312,9 +312,6 @@ it('seeds PluginControls, RemoteControlSettings, and ComputerUseSettings from th
   hooks.effects = []
 
   const tree = OverviewView!(props)
-  const marketSwitch = nodes(tree).find(node => node.type === 'input' && node.props.label === '启用插件市场')!
-  expect(marketSwitch.props.checked).toBe(true)
-  expect(marketSwitch.props.disabled).toBe(false)
 
   const remoteNode = render(component(tree, 'RemoteControlSettings')!)
   const remoteSwitch = nodes(remoteNode).find(node => node.type === 'input' && node.props.label === '启用远程控制')!

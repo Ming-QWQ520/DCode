@@ -5,21 +5,12 @@ import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-import type {} from '@deepseek-ai/dsh-plugin-market/types'
 import {
   Button, IconWarningOutlineRegular, Modal, PluginArtworkDefault, PluginArtworkSubagent, StateDot, Switch, Tag,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import { readMarketState } from '../../../../plugins/community-market/src/client/api.ts'
-import { Choice, MARKET_OPTIONS, marketBody, marketTitle } from './DesktopSettingsSection.tsx'
 import { en as desktopEn, zh as desktopZh, type DesktopSettingsLocaleKey } from '@dcode/shared/client/desktop-settings-locales.ts'
 import { ComputerUseSettings } from './computer-use.tsx'
 import { ComputerUsePluginArtwork } from './computer-use-command-ui.tsx'
-import {
-  BUILT_IN_MARKET_SOURCES, COMMUNITY_MARKET as COMMUNITY, configureSingleMarketToOfficial, DSH_MARKET as MARKET,
-  importMarketSourcesToOfficial, marketToggleTargets, OFFICIAL_CONFIGURABLE_MARKET_SOURCES, OFFICIAL_MARKET,
-  removeMarketSourcesFromOfficial, resolveActiveMarketSource, toggleMarketEndpointInOfficial,
-  type BuiltInMarketKey, type MarketName, type MarketRuntimeState,
-} from './market-toggle.ts'
 import { OFFICIAL_OAR_SUBAGENTS, OFFICIAL_PLUGIN_INDEX } from '../upstream-family-labels.ts'
 import type { LaunchPresetBundle } from '../launch-presets.ts'
 import { registerLaunchPresets } from './launch-presets.tsx'
@@ -46,7 +37,6 @@ const OAR_LAUNCH_PRESETS: LaunchPresetBundle | undefined = OFFICIAL_OAR_SUBAGENT
 interface BundlesCacheEntry {
   loaded: boolean
   bundles: BundleInfo[]
-  preferredMarket: MarketName
 }
 
 const bundlesCache = new WeakMap<Context, BundlesCacheEntry>()
@@ -55,24 +45,13 @@ function getBundlesCache(context: Context): BundlesCacheEntry {
   let entry = bundlesCache.get(context)
   if (!entry) {
     const official = readOfficialBundles(context)
-    const community = official?.find(row => row.name === COMMUNITY)
-    const market = official?.find(row => row.name === MARKET)
-    const preferredMarket: MarketName = market?.enabled && !community?.enabled ? MARKET : COMMUNITY
-    entry = {
-      loaded: official !== undefined,
-      bundles: official ?? [],
-      preferredMarket,
-    }
+    entry = { loaded: official !== undefined, bundles: official ?? [] }
     bundlesCache.set(context, entry)
   } else if (!entry.loaded) {
     const official = readOfficialBundles(context)
     if (official !== undefined) {
       entry.loaded = true
       entry.bundles = official
-      const community = official.find(row => row.name === COMMUNITY)
-      const market = official.find(row => row.name === MARKET)
-      if (market?.enabled && !community?.enabled) entry.preferredMarket = MARKET
-      else if (community?.enabled && !market?.enabled) entry.preferredMarket = COMMUNITY
     }
   }
   return entry
@@ -88,7 +67,8 @@ export function registerPluginControls(ctx: Context): void {
       const dispose = inner.slots.register({ name: 'plugins.overview', id: 'dcode', order: 0,
         locale: 'dcode', inject: () => ({ context: inner }),
       }, PluginControls)
-      const hidden = [COMMUNITY, MARKET, REMOTE, ...OAR_SUBAGENTS === undefined ? [] : [OAR_SUBAGENTS.bundle]]
+      // The dshmarket card stays hidden: its Plugins-page tab is the entry, not the bundle list.
+      const hidden = ['dshmarket', REMOTE, ...OAR_SUBAGENTS === undefined ? [] : [OAR_SUBAGENTS.bundle]]
         .map(key => inner.slots.register({ name: 'plugins.bundle.hidden', key }, () => null))
       const item = inner.slots.register({ name: 'plugins.item', id: COMPUTER_ITEM,
         label: () => inner.locale.bind('dcode')('language') === 'zh' ? 'Computer Use（DCode）' : 'Computer Use (DCode)',
@@ -114,7 +94,6 @@ function PluginControls({ context, t: translate, onOpenBundle, onOpenItem }: Pro
   const [revision, refresh] = useState(0)
   const [loading, setLoading] = useState(() => !cache.loaded)
   const [busy, setBusy] = useState(false)
-  const [preferredMarket, setPreferredMarket] = useState<MarketName>(() => cache.preferredMarket)
   const pending = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -142,71 +121,8 @@ function PluginControls({ context, t: translate, onOpenBundle, onOpenItem }: Pro
     }).finally(() => { if (!disposed) setLoading(false) })
     return () => { disposed = true }
   }, [cache, context, revision])
-  const community = bundles.find(row => row.name === COMMUNITY)
-  const market = bundles.find(row => row.name === MARKET)
   const remoteRow = bundles.find(row => row.name === REMOTE)
-  useEffect(() => {
-    if (community?.enabled && !market?.enabled) {
-      cache.preferredMarket = COMMUNITY
-      setPreferredMarket(COMMUNITY)
-    }
-    if (market?.enabled && !community?.enabled) {
-      cache.preferredMarket = MARKET
-      setPreferredMarket(MARKET)
-    }
-  }, [cache, community?.enabled, market?.enabled])
-  const change = async (names: readonly string[], enabled: boolean): Promise<void> => {
-    if (pending.current || loading) return
-    pending.current = true
-    setBusy(true); setError(''); setNotice('')
-    try {
-      // Each Host operation writes its selection under the official Profile lock.
-      for (const name of names) {
-        const result = await context.remote.pluginManager.setBundleEnabled(name, enabled)
-        if (!result.ok) throw new Error(result.error.message)
-        const change = result.value
-        if (change.application === 'failed' || change.application === 'cancelled') throw new Error(change.error?.diagnostic ?? t('无法更改插件状态。', 'Could not change the plugin state.'))
-        if (change.application === 'restart-required') setNotice(t('已保存，请重启后台服务以应用。', 'Saved. Restart the background service to apply.'))
-        if (change.application === 'overridden') setNotice(t('已保存，但当前配置覆盖了此选择。', 'Saved, but another configuration overrides this choice.'))
-        if (enabled && (name === COMMUNITY || name === MARKET)) {
-          cache.preferredMarket = name
-          setPreferredMarket(name)
-        }
-      }
-    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)) }
-    finally { pending.current = false; setBusy(false); refresh(value => value + 1) }
-  }
-  const bothMarkets = community?.enabled === true && market?.enabled === true
-  const locked = (row?: BundleInfo): boolean => loading || busy || !row || row.readOnlyReason !== undefined || row.error !== undefined
-  const activeMarkets = [community, market].flatMap(row => row?.enabled === true ? [row] : [])
-  const marketToggleLocked = loading || busy || marketToggleTargets(bundles, preferredMarket, activeMarkets.length === 0).length === 0
   return <div className="dcodePluginControls" data-dcode-plugin-controls>
-    <section className="dcodeDesktopSettingsGroup" data-dcode-markets aria-labelledby="next-market-title">
-      <div className="dcodeMarketHeader">
-        <div><h3 id="next-market-title">{desktopText('marketTitle')}</h3>
-          <p className="dcodeDesktopSettingsGroupIntro">{desktopText('marketIntro')}</p></div>
-        <div className="dcodePluginActions">
-          <MarketSourcesButton context={context} bundles={bundles} preferredMarket={preferredMarket} zh={zh}
-            disabled={loading || busy} onChanged={() => {
-              refresh(value => value + 1)
-            }} />
-          <Switch label={t('启用插件市场', 'Enable plugin market')} checked={activeMarkets.length > 0}
-            disabled={marketToggleLocked} onChange={enabled => {
-              void change(marketToggleTargets(bundles, preferredMarket, enabled), enabled)
-            }} />
-        </div>
-      </div>
-      <div className="dcodeMarketChoices" role="radiogroup" aria-labelledby="next-market-title">
-        {MARKET_OPTIONS.filter(option => option.id !== 'disabled').map(option => {
-          const isCommunity = option.id === 'community-market'
-          const row = isCommunity ? community : market
-          return <Choice key={option.id} title={marketTitle(option, desktopText)} body={marketBody(option, desktopText)}
-            badge={isCommunity ? desktopText('beta') : undefined} selected={row?.enabled === true && !bothMarkets}
-            disabled={locked(row)} action={() => { void change([isCommunity ? COMMUNITY : MARKET], true) }} />
-        })}
-      </div>
-      {bothMarkets && <p role="status" className="dcodeDesktopSettingsHint">{t('当前两个市场均已开启，请选择保留其中一个。', 'Both markets are currently enabled. Choose which one to keep.')}</p>}
-    </section>
     <div className="dcodePluginSections">
       <PluginCard title={t('远程控制', 'Remote Control')} description={remoteDescription(t)}
         icon={<PluginArtworkDefault size={36} />} onOpen={() => { onOpenBundle(REMOTE) }}>
@@ -232,286 +148,6 @@ function PluginControls({ context, t: translate, onOpenBundle, onOpenItem }: Pro
     {error && <div role="alert" className="dcodeDesktopSettingsError">{error} <Button variant="outline" size="sm" disabled={loading || busy} onClick={() => { setError(''); refresh(value => value + 1) }}>{t('重试', 'Retry')}</Button></div>}
   </div>
 }
-
-function MarketSourcesButton({ context, bundles, preferredMarket, zh, disabled, onChanged }: {
-  context: Context
-  bundles: readonly BundleInfo[]
-  preferredMarket: MarketName
-  zh: boolean
-  disabled: boolean
-  onChanged(): void
-}) {
-  const [open, setOpen] = useState(false)
-  const label = zh ? '来源配置' : 'Source configuration'
-  return <>
-    <Button variant="outline" size="sm" disabled={disabled} onClick={() => { setOpen(true) }}>{label}</Button>
-    <MarketSourcesDialog open={open} onClose={() => { setOpen(false) }} context={context} bundles={bundles}
-      preferredMarket={preferredMarket} zh={zh} onChanged={onChanged} />
-  </>
-}
-
-function MarketSourcesDialog({ open, onClose, context, bundles, preferredMarket, zh, onChanged }: {
-  open: boolean
-  onClose(): void
-  context: Context
-  bundles: readonly BundleInfo[]
-  preferredMarket: MarketName
-  zh: boolean
-  onChanged(): void
-}) {
-  const t: Translate = (cn, en) => zh ? cn : en
-  const [runtime, setRuntime] = useState<MarketRuntimeState>({})
-  const [configuredUrls, setConfiguredUrls] = useState<string[]>([])
-  const [busyKeys, setBusyKeys] = useState<readonly string[]>([])
-  const pendingKeys = useRef(new Set<string>())
-  const operations = useRef(Promise.resolve())
-  const [error, setError] = useState('')
-  const [revision, refresh] = useState(0)
-
-  const busy = (key: string): boolean => busyKeys.includes(key)
-  const communityEnabled = bundles.find(row => row.name === COMMUNITY)?.enabled === true
-  const dshMarketEnabled = bundles.find(row => row.name === MARKET)?.enabled === true
-  const officialRow = bundles.find(row => row.name === OFFICIAL_MARKET)
-  const officialEnabled = officialRow?.enabled === true
-  const officialLocked = officialRow !== undefined && (officialRow.readOnlyReason !== undefined || officialRow.error !== undefined)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const reload = (): void => { refresh(value => value + 1) }
-    const offMarket = context.remote.$on('plugin-market/changed', reload)
-    const offManager = context.remote.$on('plugin-manager/changed', reload)
-    return () => { offMarket(); offManager() }
-  }, [context, open])
-
-  useEffect(() => {
-    if (!open) return undefined
-    let disposed = false
-    const controller = new AbortController()
-    const loadRuntime = async (): Promise<void> => {
-      const nextRuntime: { communitySources?: MarketRuntimeState['communitySources']; dshMarketRegion?: 'global' | 'china' } = {}
-      if (communityEnabled) {
-        try {
-          const state = await readMarketState(controller.signal)
-          nextRuntime.communitySources = state.sources
-        } catch {
-          // Fallback to default community provider if the host route is still warming up.
-        }
-      }
-      if (dshMarketEnabled) {
-        try {
-          const response = await fetch('/dshmarket/settings', { cache: 'no-store', signal: controller.signal })
-          if (response.ok) {
-            const payload = await response.json() as { region?: unknown }
-            if (payload.region === 'global' || payload.region === 'china') nextRuntime.dshMarketRegion = payload.region
-          }
-        } catch {
-          // Fallback to default dshmarket region when unavailable.
-        }
-      }
-      if (!disposed) setRuntime(nextRuntime)
-      if (officialEnabled) {
-        const indexes = await context.remote.pluginMarket.listIndexes()
-        if (!disposed) setConfiguredUrls(indexes.ok ? indexes.value.map(item => item.url) : [])
-      } else if (!disposed) {
-        setConfiguredUrls([])
-      }
-    }
-    void loadRuntime()
-    return () => { disposed = true; controller.abort() }
-  }, [open, communityEnabled, dshMarketEnabled, officialEnabled, context, revision])
-
-  const resolution = resolveActiveMarketSource(bundles, preferredMarket, runtime)
-  const activeMarketDef = BUILT_IN_MARKET_SOURCES.find(item => item.key === resolution.marketKey) ?? BUILT_IN_MARKET_SOURCES[0]!
-  const configuredSet = new Set(configuredUrls)
-
-  /**
-   * Mark only the clicked control busy. Operations still run one at a time: each reads the configured index list and
-   * writes it back whole, so two running together would drop one of the changes.
-   */
-  const run = (key: string, operation: () => Promise<void>): void => {
-    if (pendingKeys.current.has(key)) return
-    pendingKeys.current.add(key)
-    setBusyKeys([...pendingKeys.current]); setError('')
-    operations.current = operations.current.then(operation).catch((failure: unknown) => {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    }).finally(() => {
-      pendingKeys.current.delete(key)
-      setBusyKeys([...pendingKeys.current])
-      refresh(value => value + 1)
-    })
-  }
-
-  const handleToggleOfficialMarket = (enabled: boolean): void => {
-    run('official-toggle', async () => {
-      const result = await context.remote.pluginManager.setBundleEnabled(OFFICIAL_MARKET, enabled)
-      if (!result.ok) throw new Error(result.error.message)
-      const change = result.value
-      if (change.application === 'failed' || change.application === 'cancelled') {
-        throw new Error(change.error?.diagnostic ?? t('无法更改插件状态。', 'Could not change the plugin state.'))
-      }
-      if (!enabled) setConfiguredUrls([])
-      onChanged()
-    })
-  }
-
-  const handleImport = (): void => {
-    run('all', async () => {
-      const result = await importMarketSourcesToOfficial(context.remote, resolution, officialEnabled, runtime)
-      setConfiguredUrls([...result.configuredUrls])
-      reloadDiscoverIndexesIfMounted(context)
-      onChanged()
-    })
-  }
-
-  const handleConfigureSingle = (marketKey: BuiltInMarketKey, currentlyConfigured: boolean): void => {
-    run(marketKey, async () => {
-      if (currentlyConfigured) {
-        const nextUrls = await removeMarketSourcesFromOfficial(context.remote, marketKey)
-        setConfiguredUrls([...nextUrls])
-        onChanged()
-      } else {
-        const result = await configureSingleMarketToOfficial(context.remote, marketKey, runtime, officialEnabled)
-        setConfiguredUrls([...result.configuredUrls])
-        reloadDiscoverIndexesIfMounted(context)
-        onChanged()
-      }
-    })
-  }
-
-  const handleToggleEndpoint = (endpointUrl: string, enable: boolean): void => {
-    run(endpointUrl, async () => {
-      const result = await toggleMarketEndpointInOfficial(context.remote, endpointUrl, enable, officialEnabled)
-      setConfiguredUrls([...result.configuredUrls])
-      if (enable) reloadDiscoverIndexesIfMounted(context)
-      onChanged()
-    })
-  }
-
-  return <Modal open={open} onClose={onClose} title={t('来源配置', 'Source configuration')}
-    closeLabel={t('关闭', 'Close')} className="dcodePermissionsDialog">
-    <div className="dcodePermissionList" data-dcode-market-sources-dialog>
-      <div className="dcodeMarketSourceNotice" role="note">
-        <div className="dcodeMarketSourceNoticeCopy">
-          <IconWarningOutlineRegular size={14} aria-hidden="true" />
-          <span>{t(
-            `“快速配置”会自动开启官方的“${OFFICIAL_PLUGIN_INDEX.title.zh}”插件，配置下方各插件市场的默认源，并选中当前所用插件市场对应的源；未开启插件市场或其没有对应源时，选中 dsh-market 默认源。`,
-            `"Quick configuration" automatically enables the official "${OFFICIAL_PLUGIN_INDEX.title.en}" plugin, configures the default source of each plugin market below, and selects the source of the plugin market you use; when no plugin market is enabled or it has no adapted source, the dsh-market default source is selected.`,
-          )}</span>
-        </div>
-        <Button variant="primary" size="sm" disabled={busy('all')} onClick={() => { handleImport() }}>
-          {busy('all') ? t('正在配置…', 'Configuring…') : t('快速配置', 'Quick configuration')}
-        </Button>
-      </div>
-      {error && <p role="alert" className="dcodeDesktopSettingsError">{error}</p>}
-      <div className="dcodePermissionRow" role="group" aria-label={t('当前插件市场状态', 'Current plugin market status')}>
-        <div className="dcodePermissionCopy">
-          <div className="dcodeMarketSourceTitle">
-            <strong>{t('当前使用的插件市场', 'Currently active plugin market')}</strong>
-            {resolution.enabled && <Tag>{zh ? activeMarketDef.title.zh : activeMarketDef.title.en}</Tag>}
-            {resolution.enabled && activeMarketDef.bundle === COMMUNITY && <Tag>Beta</Tag>}
-            {officialEnabled && <Tag tone="info">{t(`官方${OFFICIAL_PLUGIN_INDEX.title.zh}`, `${OFFICIAL_PLUGIN_INDEX.title.en} (official)`)}</Tag>}
-          </div>
-          {officialEnabled ? (
-            <span className="dcodePermissionStatus" role="status">
-              <StateDot state="done" />
-              {t(`已开启官方“${OFFICIAL_PLUGIN_INDEX.title.zh}”插件（已配置 ${String(configuredUrls.length)} 个索引源）`,
-                `Official "${OFFICIAL_PLUGIN_INDEX.title.en}" plugin enabled (${String(configuredUrls.length)} index sources configured)`)}
-            </span>
-          ) : !resolution.enabled ? (
-            <p className="dcodeDesktopSettingsHint">
-              {t('当前没有配置插件市场', 'No plugin market is currently configured')}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      <div className="dcodePermissionRow" role="group" aria-label={t(`官方${OFFICIAL_PLUGIN_INDEX.title.zh}配置`, `Official "${OFFICIAL_PLUGIN_INDEX.title.en}" configuration`)}>
-        <div className="dcodePermissionCopy">
-          <div className="dcodeMarketSourceHeaderMain">
-            <div className="dcodeMarketSourceTitle">
-              <strong>{t(OFFICIAL_PLUGIN_INDEX.title.zh, OFFICIAL_PLUGIN_INDEX.title.en)}</strong>
-              {officialRow?.version && <Tag>{`v${officialRow.version}`}</Tag>}
-              <Tag tone="info">{t('实验性', 'Experimental')}</Tag>
-            </div>
-            {officialEnabled && <code className="dcodeMarketSourceUrl">{OFFICIAL_MARKET}</code>}
-            <p className="dcodeDesktopSettingsHint">
-              {officialEnabled
-                ? t(OFFICIAL_PLUGIN_INDEX.description.zh, OFFICIAL_PLUGIN_INDEX.description.en)
-                : t(
-                  `开启右侧开关或点击上方“快速配置”以启用官方“${OFFICIAL_PLUGIN_INDEX.title.zh}”，启用后可在下方配置与管理内置插件源。`,
-                  `Turn on the switch on the right or click "Quick configuration" above to enable the official "${OFFICIAL_PLUGIN_INDEX.title.en}" and manage built-in sources below.`,
-                )}
-            </p>
-          </div>
-        </div>
-        <div className="dcodePluginActions">
-          <Switch label={t(`启用官方${OFFICIAL_PLUGIN_INDEX.title.zh}`, `Enable the official "${OFFICIAL_PLUGIN_INDEX.title.en}"`)} checked={officialEnabled}
-            disabled={busy('official-toggle') || officialLocked} onChange={enabled => { handleToggleOfficialMarket(enabled) }} />
-        </div>
-      </div>
-      {officialEnabled && <div className="dcodeMarketSourceSectionHeader">
-        <div className="dcodeMarketSourceHeaderMain">
-          <strong>{t(`可供官方“${OFFICIAL_PLUGIN_INDEX.title.zh}”配置的插件源`, `Plugin sources available for the official "${OFFICIAL_PLUGIN_INDEX.title.en}"`)}</strong>
-        </div>
-      </div>}
-      {officialEnabled && OFFICIAL_CONFIGURABLE_MARKET_SOURCES.map(marketDef => {
-        const isCurrentMarket = resolution.enabled && resolution.marketKey === marketDef.key
-        const isMarketConfigured = marketDef.sources.some(source => configuredSet.has(source.url))
-        return <div key={marketDef.key} className="dcodePermissionRow" role="group"
-          aria-label={zh ? marketDef.title.zh : marketDef.title.en}>
-          <div className="dcodePermissionCopy">
-            <div className="dcodeMarketSourceHeader">
-              <div className="dcodeMarketSourceHeaderMain">
-                <div className="dcodeMarketSourceTitle">
-                  <strong>{zh ? marketDef.title.zh : marketDef.title.en}</strong>
-                  <Tag>{marketDef.bundle === COMMUNITY ? t('社区插件市场', 'Community Market') : t('dsh-market', 'dsh-market')}</Tag>
-                  {marketDef.bundle === COMMUNITY && <Tag>Beta</Tag>}
-                  {isCurrentMarket && <Tag tone="info">{t('当前使用', 'In use')}</Tag>}
-                  {isMarketConfigured && <Tag tone="success">{t('已配置', 'Configured')}</Tag>}
-                </div>
-                <p className="dcodeDesktopSettingsHint">{zh ? marketDef.description.zh : marketDef.description.en}</p>
-              </div>
-              <div className="dcodePluginActions">
-                <Button variant="outline" size="sm" disabled={busy(marketDef.key)}
-                  className={isMarketConfigured ? 'dcodeMarketRemoveBtn' : undefined}
-                  onClick={() => { handleConfigureSingle(marketDef.key, isMarketConfigured) }}>
-                  {busy(marketDef.key)
-                    ? t('正在处理…', 'Processing…')
-                    : isMarketConfigured
-                      ? t('重置', 'Reset')
-                      : t('添加', 'Add')}
-                </Button>
-              </div>
-            </div>
-            <div className="dcodeMarketSourceEndpoints">
-              {marketDef.sources.map(source => {
-                const isConfigured = configuredSet.has(source.url)
-                return <div key={source.url} className="dcodeMarketSourceItem" data-market-source-url={source.url}>
-                  <div className="dcodeMarketSourceItemMain">
-                    <div className="dcodeMarketSourceTitle">
-                      <span>{zh ? source.label.zh : source.label.en}</span>
-                      {isConfigured && <Tag tone="success">{t('已配置', 'Configured')}</Tag>}
-                    </div>
-                    <code className="dcodeMarketSourceUrl">{source.url}</code>
-                  </div>
-                  <Button variant="outline" size="sm" disabled={busy(source.url)}
-                    className={isConfigured ? 'dcodeMarketRemoveBtn' : undefined}
-                    onClick={() => { handleToggleEndpoint(source.url, !isConfigured) }}>
-                    {busy(source.url)
-                      ? t('正在处理…', 'Processing…')
-                      : isConfigured
-                        ? t('删除配置', 'Remove configuration')
-                        : t('配置此源', 'Configure source')}
-                  </Button>
-                </div>
-              })}
-            </div>
-          </div>
-        </div>
-      })}
-    </div>
-  </Modal>
-}
-
 
 const remoteDescription = (t: Translate): string => t(
   '通过 Agents Anywhere 从手机或其他设备连接。启用后，在侧边栏的“远程控制”中完成配对。',

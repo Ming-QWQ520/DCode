@@ -166,7 +166,7 @@ it('refuses another page origin without forwarding its request', async () => {
   expect(fetch).not.toHaveBeenCalled()
 })
 
-it.each(['/api/community-market/sources', '/api/community-market/operations/preview', '/api/community-market/operations/execute', '/dsh-market/update', '/other-plugin/mutation'])('forwards native plugin route %s without an Origin header', async path => {
+it.each(['/dsh-market/sources', '/dsh-market/operations/preview', '/dsh-market/operations/execute', '/dsh-market/update', '/other-plugin/mutation'])('forwards native plugin route %s without an Origin header', async path => {
   const fetch = vi.fn().mockResolvedValue(new Response('{}'))
   vi.stubGlobal('fetch', fetch)
   // The main-process network hook supplies the marker even when Origin is absent.
@@ -185,7 +185,7 @@ it.each(['/api/community-market/sources', '/api/community-market/operations/prev
 it('preserves Market mutation authority only for the owned application origin', async () => {
   const fetch = vi.fn().mockResolvedValue(new Response('{}'))
   vi.stubGlobal('fetch', fetch)
-  const url = 'dcode://app/api/community-market/operations/preview'
+  const url = 'dcode://app/dsh-market/operations/preview'
   expect((await forwardWebRequest(new Request(url, { method: 'POST', body: '{}' }), 'http://127.0.0.1:1234/', 'session=owned', NATIVE_TOKEN)).status).toBe(403)
   expect(fetch).not.toHaveBeenCalled()
   const request = ownedRequest(url, { method: 'POST', headers: { origin: 'dcode://app' }, body: '{}' })
@@ -200,7 +200,7 @@ it.each([undefined, 'wrong-token'])(
   'rejects native marker %s even with app-looking headers and referrer', async marker => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
-    const request = new Request('dcode://app/api/community-market/sources', {
+    const request = new Request('dcode://app/dsh-market/sources', {
       method: 'POST', body: '{}', referrer: 'dcode://app/',
       headers: { origin: 'dcode://app', 'sec-fetch-site': 'same-origin' },
     })
@@ -223,7 +223,7 @@ it.each(['dcode://shell/api/read', 'dcode://app:1234/api/read', 'https://app/api
 it('marks owned application requests and strips caller markers from every other target', () => {
   const frame = { origin: 'dcode://app', detached: false } as WebContents['mainFrame']
   const owner = { id: 7, mainFrame: frame }
-  const request = { url: 'dcode://app/api/community-market/sources', webContentsId: owner.id,
+  const request = { url: 'dcode://app/dsh-market/sources', webContentsId: owner.id,
     frame, resourceType: 'xhr' as const, requestHeaders: { 'X-DCode-Renderer': 'caller', 'content-type': 'application/json' } }
   const headers = appRequestHeaders(request, owner, NATIVE_TOKEN)
   expect(headers).toEqual({ 'content-type': 'application/json', [NATIVE_ACCESS_HEADER]: NATIVE_TOKEN })
@@ -261,7 +261,7 @@ it.each(['null', 'https://other.example', 'dcode://shell', 'dcode://app.evil', '
   'does not trust main-frame origin %s', origin => {
     const frame = { origin, detached: false } as WebContents['mainFrame']
     const owner = { id: 7, mainFrame: frame }
-    const headers = appRequestHeaders({ url: 'dcode://app/api/community-market/sources', webContentsId: owner.id,
+    const headers = appRequestHeaders({ url: 'dcode://app/dsh-market/sources', webContentsId: owner.id,
       frame, resourceType: 'xhr', requestHeaders: { [NATIVE_ACCESS_HEADER]: NATIVE_TOKEN, origin: 'dcode://app' } }, owner, NATIVE_TOKEN)
     expect(new Headers(headers).get(NATIVE_ACCESS_HEADER)).toBeNull()
   },

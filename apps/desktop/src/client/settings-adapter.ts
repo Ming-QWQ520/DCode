@@ -12,7 +12,7 @@ const notificationFields = { enabled: 'notifications', notifyOnTurnCompletion: '
 
 export function projectSettings(state: DesktopState, links: DesktopBrowserLinks = { localUrl: null, lanUrls: [] }): DesktopSettingsView {
   const enabled = !state.safeMode && state.phase === 'ready'
-  const market = state.features.market ? 'community-market' : 'disabled'
+  const market = state.features.market ? 'dsh-market' : 'disabled'
   const lan = state.lan
   const lanUrls = links.lanUrls
   return {

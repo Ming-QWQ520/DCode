@@ -4,7 +4,6 @@ import type { DesktopProfileView } from '@dcode/shared/client/desktop-settings-a
 import type { Translate } from './model.ts'
 import type { DesktopSettingsModel } from './use-desktop-settings-section.ts'
 import { Choice } from './controls.tsx'
-import { MARKET_OPTIONS, marketBody, marketTitle } from './market-options.tsx'
 
 function profileState(profile: DesktopProfileView, t: Translate): string {
   if (!profile.exists || !profile.webCapable || !profile.selectable) return t('profileUnavailable')
@@ -114,36 +113,6 @@ export function DesktopSettingsProfilesTab({ model }: { model: DesktopSettingsMo
       </section>
 
       {capabilities?.pluginSelectors !== false && <>
-      <section className="dcodeDesktopSettingsGroup" aria-labelledby="dsh-desktop-market-title">
-        <div>
-          <h3 id="dsh-desktop-market-title">{t('marketTitle')}</h3>
-          <p className="dcodeDesktopSettingsGroupIntro">{t('marketIntro')}</p>
-        </div>
-        {view?.market.legacyDefaulted === true && <p className="dcodeDesktopSettingsNotice">{t('legacyMarketNotice')}</p>}
-        {view !== undefined && view.market.requested !== view.market.effective && restart === 'none' && (
-          <p className="dcodeDesktopSettingsNotice" role="status">{t('marketLoadFailed')}</p>
-        )}
-        {view !== undefined && (
-          <div className="dcodeDesktopSettingsList" role="radiogroup" aria-labelledby="dsh-desktop-market-title">
-            {MARKET_OPTIONS.filter(option => capabilities?.markets === undefined || capabilities.markets.includes(option.id)).map(option => (
-              <Choice
-                key={option.id}
-                title={marketTitle(option, t)}
-                badge={option.id === 'community-market' ? t('beta') : undefined}
-                body={marketBody(option, t)}
-                selected={view.market.requested === option.id}
-                reselectable={view.market.requested === option.id && view.market.requested !== view.market.effective}
-                disabled={capabilities?.featuresReadOnly === true || busy !== undefined || restart !== 'none'}
-                action={() => { selectMarket(option.id) }}
-                status={view.market.requested === option.id && view.market.requested !== view.market.effective
-                    ? t('retryMarket')
-                    : view.market.requested === option.id ? t('selected') : undefined}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
       <section className="dcodeDesktopSettingsGroup" aria-labelledby="dsh-desktop-aa-title">
         <div>
           <h3 id="dsh-desktop-aa-title">{t('aaTitle')}</h3>

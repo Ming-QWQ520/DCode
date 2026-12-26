@@ -7,8 +7,6 @@ import { decideDesktopBrowserAccess, nextBrowserAccess } from './desktop-browser
 import { wrapFallback, wrapRegistration, type ResponderWrappers, type WebFallback, type WebRegistration } from './upstream-family.ts'
 import type { Duplex } from 'node:stream'
 
-const MARKET_ROUTE = '/api/community-market'
-const isMarketRoute = (path: string): boolean => path === MARKET_ROUTE || path.startsWith(`${MARKET_ROUTE}/`)
 
 export default class DcodeWebServer extends WebServer {
   static override Config = WebServer.Config
@@ -51,21 +49,9 @@ export default class DcodeWebServer extends WebServer {
         // A token exchange's own writeHead replaces these; the request its redirect causes expires them instead.
         const expiries = surplusSessionExpiries(request.headers.cookie, request.headers.host)
         if (expiries.length > 0) response.setHeader('set-cookie', expiries)
-        if (!isMarketRoute(route)) {
-          await inner(request, response); return
-        }
-        const connection = this.ctx.get('connection')
-        const rejection = connection === undefined ? 503 : connection.requestRejection(request)
-        if (rejection !== undefined) {
-          response.writeHead(rejection, { 'cache-control': 'no-store' })
-          response.end('Market request authentication required')
-          return
-        }
         await inner(request, response)
       }),
       resource: (inner) => {
-        // Market credentials are checked on the request socket, which only a handler sees.
-        if (isMarketRoute(route)) throw new Error(`Market route ${route} must be a handler`)
         return async (request, peer) => {
           const end = hostOperation('host.http', 'request', { route, method: request.method }, true)
           try {

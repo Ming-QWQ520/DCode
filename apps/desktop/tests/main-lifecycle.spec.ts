@@ -1208,7 +1208,7 @@ it.each(['complete', 'official', 'skip'] as const)('shows first-run onboarding w
         ? { market: false, remoteControl: false }
         : outcome === 'official'
           ? { market: false, officialMarket: true, remoteControl: false }
-          : { market: false, dshMarket: true, remoteControl: true })
+          : { market: true, remoteControl: true })
       expect(manager.computerUseEnabled('desktop')).toBe(outcome === 'complete')
       expect(fixture.preferences.browserAccess).toBe(outcome === 'complete')
       expect(fixture.preferences.networkExposure).toBe(outcome === 'complete' ? 'lan' : 'loopback')
@@ -1218,7 +1218,7 @@ it.each(['complete', 'official', 'skip'] as const)('shows first-run onboarding w
         browserAccess: outcome === 'complete', networkExposure: outcome === 'complete' ? 'lan' : 'loopback',
         features: outcome === 'official'
           ? { market: false, officialMarket: true, remoteControl: false }
-          : { market: false, dshMarket: true, remoteControl: true } })
+          : { market: true, remoteControl: true } })
     expect(fixture.start).toHaveBeenCalledOnce()
     expect(fixture.restart).not.toHaveBeenCalled()
     expect(window.destroyed).toBe(true)
@@ -1293,7 +1293,7 @@ it('reopens setup through a confirmed relaunch without resetting the Profile or 
     const sender = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
     const command = fixture.handlers.get('dcode:command')!
     const manager = new DcodeProfiles(home)
-    manager.finishOnboarding('desktop', { features: { market: false, dshMarket: true, remoteControl: true }, computerUse: true })
+    manager.finishOnboarding('desktop', { features: { market: true, remoteControl: true }, computerUse: true })
     const { app, dialog } = await import('electron')
     window.visible = true
     vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false })
@@ -1310,7 +1310,7 @@ it('reopens setup through a confirmed relaunch without resetting the Profile or 
     expect(fixture.close).toHaveBeenCalledOnce()
     expect(app.relaunch).not.toHaveBeenCalled()
     expect(manager.onboardingRequired('desktop')).toBe(false)
-    expect(manager.features('desktop')).toEqual({ market: false, dshMarket: true, remoteControl: true })
+    expect(manager.features('desktop')).toEqual({ market: true, remoteControl: true })
     expect(manager.computerUseEnabled('desktop')).toBe(true)
     finishClose()
     await vi.waitFor(() => expect(app.relaunch).toHaveBeenCalledWith({ args: expect.arrayContaining(['--onboarding']) }))
@@ -1326,7 +1326,7 @@ it.each(['complete', 'skip', 'close'] as const)('reopens a completed Profile wit
   try {
     const manager = new DcodeProfiles(home)
     manager.ensure('desktop')
-    const features = { market: false, dshMarket: true, remoteControl: true }
+    const features = { market: true, remoteControl: true }
     manager.finishOnboarding('desktop', { features, computerUse: true })
     await import('../src/main.ts')
     await vi.waitFor(() => expect(fixture.windows).toHaveLength(1))

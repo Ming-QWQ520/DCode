@@ -27,7 +27,6 @@ export {
 } from './desktop-settings/lan-access.ts'
 export { Choice, DesktopSettingsSelect, DesktopSettingsToggleRow } from './desktop-settings/controls.tsx'
 export type { DesktopSettingsToggleExpander } from './desktop-settings/controls.tsx'
-export { MARKET_OPTIONS, marketBody, marketTitle } from './desktop-settings/market-options.tsx'
 
 const TAB_LOCALE_KEYS = {
   general: 'tabGeneral',

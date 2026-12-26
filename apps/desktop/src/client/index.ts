@@ -22,6 +22,7 @@ import { installOfficialComputerUseStyles, registerDesktopSettingsIcon } from '.
 import { desktopDirectoryPicker, registerDesktopDirectoryPicker } from './directory-picker.ts'
 import { SettingsRequests } from './settings-requests.tsx'
 import type { DesktopSettingsLocaleKey } from '@dcode/shared/client/desktop-settings-locales.ts'
+import type { DesktopBridge } from '../desktop-contract.ts'
 import { installRendererRecovery } from './renderer-recovery.ts'
 import { installClientDiagnostics } from './client-diagnostics.ts'
 import { installDomPolish } from './zcode/dom-polish.ts'
@@ -34,7 +35,8 @@ import { ZcPermissionModes } from './zcode/permission-modes.tsx'
 import { ZcContextRing, pressureStoreFor } from './zcode/context-ring.tsx'
 import { ZcWindowChrome } from './zcode/window-chrome.tsx'
 import { ZcSettingsHeader } from './zcode/settings-header.tsx'
-import { safeDirectoryFor, openSettingsSection, registerWithInjectedProps } from './zcode/shell.ts'
+import { registerWorkspaceTree } from './zcode/workspace-tree.tsx'
+import { safeDirectoryFor, openSettingsSection, registerWithInjectedProps, installTitlebarClearance } from './zcode/shell.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -46,8 +48,10 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 }
 
 // The service faces the client reads at runtime: slots/layout/locale for the surfaces, the
-// remote command runner for the decision modes, and the session bindings for the context ring.
-export const inject = ['slots', 'layout', 'locale', 'remote', 'remote.commands', 'remote.session', 'sessions']
+// remote command runner for the decision modes, the session bindings for the context ring, and
+// the model directories the model selector resolves per session. Every property the client
+// reads off the context must be declared here — cordis refuses undeclared access.
+export const inject = ['slots', 'layout', 'locale', 'remote', 'remote.commands', 'remote.session', 'remote.workspaceFiles', 'sessions', 'modelDirectories', 'uiWorkspace', 'sidebarRight']
 
 export function apply(ctx: Context): void {
   ctx.effect(installUiDiagnostics, 'AA and Plugins client lifecycle diagnostics')
@@ -148,6 +152,17 @@ export function apply(ctx: Context): void {
   if (directoryPicker) registerDesktopDirectoryPicker(ctx, directoryPicker)
   registerDesktopOnboarding(ctx, () => null)
   if (window.dcode?.state) {
+    ctx.effect(() => {
+      let dispose = () => {}
+      let disposed = false
+      const bridge = window.dcode as DesktopBridge
+      void bridge.state().then(state => {
+        if (disposed || state === null || typeof state !== 'object') return
+        const platform = (state as { platform?: unknown }).platform
+        if (platform === 'win32' || platform === 'linux') dispose = installTitlebarClearance(platform)
+      }).catch(() => {})
+      return () => { disposed = true; dispose() }
+    }, 'Frameless titlebar clearance')
     ctx.slots.inject('shell.overlay', () => ctx.slots.register({
       name: 'shell.overlay', id: 'dcode-renderer-health', order: 0,
       inject: () => ({ ctx }),
@@ -192,6 +207,8 @@ export function apply(ctx: Context): void {
     ctx.slots.inject('shell.overlay', () => ctx.slots.register({
       name: 'shell.overlay', id: 'dcode-safe-mode', order: 100, locale: 'dcode',
     }, SafeModeNotice))
+    // The permanent left-column workspace file tree: ZCode-style always-visible explorer.
+    registerWorkspaceTree(ctx, () => ctx.locale.bind('zcode')('language'))
   }
   ctx.effect(installWindowStyles, 'DCode native materials and recovery notice')
 }

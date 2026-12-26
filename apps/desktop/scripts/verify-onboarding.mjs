@@ -33,7 +33,7 @@ let browser, page
 let accountPending = false, rejectDismiss = true, rejectSave = false, rejectRead = true, confirmLan = false
 const standaloneCommands = [], errors = [], lanConfirmations = []
 const selection = { mode: 'compatibility', macosMaterial: 'off', windowsMaterial: 'off', openBrowser: false,
-  networkExposure: 'loopback', market: 'community-market', aaEnabled: false,
+  networkExposure: 'loopback', market: 'dsh-market', aaEnabled: false,
   notifications: { enabled: true, notifyOnTurnCompletion: true, notifyOnTurnFailure: true, notifyOnJobCompletion: false, notifyOnJobFailure: false } }
 try {
   const ready = await host.start()
@@ -149,29 +149,25 @@ try {
   for (const element of await shell.locator('.next-onboarding-choice, [role="radio"]').all()) {
     assert.equal(await element.evaluate(node => getComputedStyle(node).getPropertyValue('-webkit-app-region')), 'no-drag', 'Choice cards and radio controls must subtract the drag region')
   }
-  assert.equal(await shell.locator('.next-onboarding-choice-group .next-onboarding-choice').count(), 2)
+  // dsh-market is the only market: the step carries the enable switch, the fixed market card,
+  // and the experimental official plugin-index toggle.
   assert.equal(await shell.getByRole('switch').isChecked(), true)
+  assert.equal(await shell.locator('[aria-label="插件市场"] .next-onboarding-market-dot').getAttribute('data-on'), 'true')
   await shell.getByRole('switch').uncheck()
-  assert.equal(await shell.getByRole('radio', { name: 'dcode-community-market', exact: true }).isDisabled(), true)
-  assert.equal(await shell.getByRole('radio', { name: 'dsh-market', exact: true }).isDisabled(), true)
+  assert.equal(await shell.locator('[aria-label="插件市场"] .next-onboarding-market-dot').getAttribute('data-on'), 'false')
   assert.equal(await shell.getByRole('radio', { name: OFFICIAL_PLUGIN_INDEX.title.zh, exact: true }).isDisabled(), false)
   await shell.getByText(OFFICIAL_PLUGIN_INDEX.title.zh, { exact: true }).click()
   assert.equal(await shell.getByRole('radio', { name: OFFICIAL_PLUGIN_INDEX.title.zh, exact: true }).isChecked(), true)
   await shell.getByRole('switch').check()
-  await shell.getByText('dsh-market', { exact: true }).click()
-  assert.equal(await shell.getByRole('radio', { name: 'dsh-market', exact: true }).isChecked(), true)
-  assert.equal(await shell.getByRole('radio', { name: OFFICIAL_PLUGIN_INDEX.title.zh, exact: true }).isChecked(), true)
-  assert.equal(await shell.getByRole('radio', { name: 'dcode-community-market', exact: true }).isChecked(), false)
+  assert.equal(await shell.locator('[aria-label="插件市场"] .next-onboarding-market-dot').getAttribute('data-on'), 'true')
   await shell.getByText(OFFICIAL_PLUGIN_INDEX.title.zh, { exact: true }).click()
   assert.equal(await shell.getByRole('radio', { name: OFFICIAL_PLUGIN_INDEX.title.zh, exact: true }).isChecked(), false)
-  assert.equal(await shell.getByRole('radio', { name: 'dsh-market', exact: true }).isChecked(), true)
   await page.screenshot({ path: join(screenshots, 'onboarding-official-market-macos.png') })
   await next()
   await shell.getByRole('switch').check()
   assert.equal(await shell.getByRole('switch').evaluate(node => getComputedStyle(node).getPropertyValue('-webkit-app-region')), 'no-drag')
   assert.equal(await shell.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)), true)
   await back()
-  assert.equal(await shell.getByRole('radio', { name: 'dsh-market', exact: true }).isChecked(), true)
   await next()
   assert.equal(await shell.getByRole('switch').isChecked(), true)
   await next()
@@ -221,7 +217,7 @@ try {
     browserAccess: true,
     networkExposure: 'lan',
     computerUse: true,
-    features: { market: false, dshMarket: true, remoteControl: true },
+    features: { market: true, remoteControl: true },
   })
   // After standalone setup finishes, the main window opens and runs the account continuation.
   await page.goto(origin); await surface.waitFor()

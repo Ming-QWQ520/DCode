@@ -194,7 +194,7 @@ async function verify() {
     await window.loadURL('dcode://app/')
     const call = async (path, body) => {
       const result = await window.webContents.executeJavaScript(`(async () => {
-        const response = await fetch(${JSON.stringify(`/api/community-market/${path}`)}, {
+        const response = await fetch(${JSON.stringify(`/dsh-market/${path}`)}, {
           method: ${JSON.stringify(body === undefined ? 'GET' : 'POST')}, referrerPolicy: 'no-referrer',
           headers: { 'content-type': 'application/json' },
           ${body === undefined ? '' : `body: ${JSON.stringify(JSON.stringify(body))},`}
@@ -267,7 +267,7 @@ async function verify() {
       }
       throw new Error(`Timed out waiting for ${label}; failures: ${JSON.stringify(failures)}; warnings: ${JSON.stringify(warnings)}`)
     }
-    await click('api/community-market/state', 'market-state.json')
+    await click('dsh-market/settings', 'market-state.json')
     const saved = await until(() => {
       try { return JSON.parse(readFileSync(join(downloads, 'market-state.json'), 'utf8')) } catch { return undefined }
     }, 'the downloaded Market state')
@@ -284,7 +284,7 @@ async function verify() {
     stage = 'foreign page rejection'
     await window.loadURL('dcode://shell/')
     const before = observed.length
-    await window.webContents.executeJavaScript(`fetch('dcode://app/api/community-market/sources', {
+    await window.webContents.executeJavaScript(`fetch('dcode://app/dsh-market/sources', {
       method: 'POST', mode: 'no-cors', referrerPolicy: 'no-referrer',
       body: ${JSON.stringify(JSON.stringify({ action: 'add-builtin', key }))},
     }).catch(() => {})`)

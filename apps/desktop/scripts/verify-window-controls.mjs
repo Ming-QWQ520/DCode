@@ -447,50 +447,26 @@ try {
   await page.locator('[data-plugin-panel]').waitFor({ state: 'visible' })
   const controls = page.locator('[data-dcode-plugin-controls]')
   await controls.waitFor({ state: 'visible' })
-  for (const name of ['dcode-community-market', 'dshmarket', '@agents-anywhere/dsh-bridge-next']) {
+  for (const name of ['dshmarket', '@agents-anywhere/dsh-bridge-next']) {
     assert.equal(await page.locator(`[data-plugin-package="${name}"]`).count(), 0)
   }
   assert.equal(await page.locator('[data-plugin-item="dcode-computer-use"]').count(), 0)
-  const markets = controls.getByRole('radiogroup', { name: /插件市场|Plugin market/ })
-  assert.equal(await markets.getByRole('radio').count(), 2)
-  const communityChoice = markets.getByRole('radio', { name: /dcode-community-market/ })
-  const dshChoice = markets.getByRole('radio', { name: /dsh-market/ })
-  const assertMarketStyles = async stage => {
+  // The plugin market is dsh-market only: there is no chooser section, and the retired
+  // community market ships no bundle, card or footer launcher at all.
+  assert.equal(await controls.getByRole('radiogroup', { name: /插件市场|Plugin market/ }).count(), 0)
+  const assertSettingsStyles = async stage => {
     assert.equal(await page.locator('#dcode-settings-styles').getAttribute('data-plugin'), 'dcode-desktop',
       `Shared settings CSS belongs to DCode ${stage}, never to whichever optional plugin loads next`)
-    const styles = await markets.getByRole('radio').evaluateAll(choices => choices.map(choice => ({
-      display: getComputedStyle(choice).display,
-      padding: getComputedStyle(choice).padding,
-      borderRadius: getComputedStyle(choice).borderRadius,
-    })))
-    assert.deepEqual(styles, Array(2).fill({ display: 'flex', padding: '13px 14px', borderRadius: '10px' }),
-      `Market choices retain their stylesheet ${stage}`)
   }
-  await assertMarketStyles('on initial load')
-  await communityChoice.getByText('DCode 内置的开放插件市场，支持添加和选择自定义插件数据源。').waitFor()
-  assert.equal(await dshChoice.getByRole('link', { name: 'awesome-dsh-plugin', exact: true }).count(), 1)
-  const waitSelected = async choice => {
+  await assertSettingsStyles('on initial load')
+  const remote = controls.getByRole('switch', { name: /启用远程控制|Enable remote control/ })
+  const remoteGear = controls.locator('[data-dcode-remote-control]').getByRole('button', { name: /^(打开面板|Open panel)$/ })
+  const waitSelected = async selector => {
     await page.waitForFunction(selector => {
       const choice = document.querySelector(selector)
       return choice?.getAttribute('aria-checked') === 'true' && choice.getAttribute('aria-disabled') !== 'true'
-    }, choice)
+    }, selector)
   }
-  await communityChoice.click({ position: { x: 10, y: 10 } })
-  await waitSelected('[data-dcode-markets] [role="radio"]:first-child')
-  await assertMarketStyles('after enabling Community Market')
-  const marketFooter = footer.getByRole('button', { name: /插件市场|Plugin market/ })
-  await marketFooter.waitFor()
-  // Exercise pointer selection and optional-plugin teardown before AA can load
-  // and accidentally claim an untagged settings sheet for its own lifetime.
-  await dshChoice.click({ position: { x: 10, y: 10 } })
-  await waitSelected('[data-dcode-markets] [role="radio"]:last-child')
-  await assertMarketStyles('after the first pointer switch')
-  await communityChoice.click({ position: { x: 10, y: 10 } })
-  await waitSelected('[data-dcode-markets] [role="radio"]:first-child')
-  await assertMarketStyles('after unloading the first dsh-market instance')
-  await marketFooter.waitFor()
-  const remote = controls.getByRole('switch', { name: /启用远程控制|Enable remote control/ })
-  const remoteGear = controls.locator('[data-dcode-remote-control]').getByRole('button', { name: /^(打开面板|Open panel)$/ })
   assert.equal(await remote.isChecked(), false)
   assert.equal(await remoteGear.isDisabled(), true)
   await remote.click()
@@ -503,20 +479,7 @@ try {
   assert.equal(await context.pages().length, 1)
   await remoteDialog.getByRole('button', { name: /^(关闭远程控制|Close Remote Control|关闭手机连接)$/ }).click()
   await remoteDialog.waitFor({ state: 'hidden' })
-  await dshChoice.focus()
-  // The Plugins page reloads its bundle list after the Remote Control dialog closes and
-  // locks every choice until the Host answers; a keypress inside that window is ignored
-  // by design, so wait for the focused choice to be actionable before pressing.
-  await page.waitForFunction(() => {
-    const choice = document.querySelector('[data-dcode-markets] [role="radio"]:last-child')
-    return document.activeElement === choice && choice.getAttribute('aria-disabled') !== 'true'
-  })
-  await dshChoice.press('Space')
-  await waitSelected('[data-dcode-markets] [role="radio"]:last-child')
-  await assertMarketStyles('after switching to dsh-market')
-  assert.equal(await communityChoice.getAttribute('aria-checked'), 'false')
   assert.equal(await remote.isChecked(), true)
-  await marketFooter.waitFor({ state: 'hidden' })
   // dshmarket 1.88.11 renders its full page as a Plugins-page tab: the dedicated settings
   // section became an opt-in entry, and this tab is the door that is on by default.
   const marketTab = page.getByRole('tab', { name: /^(插件市场|Plugin Market)$/ })
@@ -528,26 +491,7 @@ try {
   assert.ok(await page.locator('[data-dsh-market-root] svg').count() > 0)
   assert.deepEqual(errors, [])
   await page.getByRole('tab', { name: /^(已安装|Installed)$/ }).click()
-  await assertMarketStyles('after visiting the dsh-market tab')
-  await communityChoice.click({ position: { x: 10, y: 10 } })
-  await waitSelected('[data-dcode-markets] [role="radio"]:first-child')
-  await assertMarketStyles('after switching back to Community Market')
-  assert.equal(await dshChoice.getAttribute('aria-checked'), 'false')
-  assert.equal(await remote.isChecked(), true)
-  await marketFooter.waitFor()
-  // A failed Host mutation must leave the current market visibly selected.
-  await context.route('**/api/pluginManager/setBundleEnabled', async route => {
-    const request = route.request().postDataJSON()
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ type: 'server-response', rpcId: request.rpcId,
-      result: { ok: true, value: { changed: false, application: 'failed', stage: 'enable', target: 'dshmarket',
-        error: { code: 'operation-error', diagnostic: 'Fixture: market change rejected' } } },
-    }) })
-  }, { times: 1 })
-  await dshChoice.click({ position: { x: 10, y: 10 } })
-  await controls.getByRole('alert').getByText('Fixture: market change rejected', { exact: false }).waitFor()
-  assert.equal(await communityChoice.getAttribute('aria-checked'), 'true')
-  await controls.getByRole('button', { name: /^(重试|Retry)$/ }).click()
-  await controls.getByRole('alert').waitFor({ state: 'hidden' })
+  await assertSettingsStyles('after visiting the dsh-market tab')
   const cuaSettings = controls.locator('[data-dcode-computer-use]')
   // The overview now uses compact plugin rows; runtime status lives on the detail page.
   const checkCuaStatus = async status => {
@@ -609,7 +553,6 @@ try {
     await page.getByRole('button', { name: /^(插件|Plugins)$/ }).click()
     await checkCuaStatus(/^(运行中|Running)$/)
     assert.equal(await remote.isChecked(), true)
-    assert.equal(await communityChoice.getAttribute('aria-checked'), 'true')
     await cuaSwitch.click()
     await checkCuaStatus(/^(已停用|Disabled)$/)
     assert.equal(await cuaSwitch.isChecked(), false)

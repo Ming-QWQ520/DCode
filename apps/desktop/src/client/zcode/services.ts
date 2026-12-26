@@ -90,6 +90,9 @@ export type ZcRemoteResult<T> = { ok: true; value: T } | { ok: false; error: { c
 export interface ZcRemote {
   readonly session: { modelCatalog(): Promise<ZcRemoteResult<ZcModelCatalog>> }
   readonly commands: { execute(sessionId: string, command: string, args: readonly string[]): Promise<ZcRemoteResult<unknown>> }
+  readonly workspaceFiles: {
+    list(sessionId: string, path: string, signal?: AbortSignal): Promise<ZcRemoteResult<{ path: string; entries: readonly { name: string; type: 'file' | 'directory' | 'other'; size?: number }[]; truncated?: boolean }>>
+  }
   readonly llm: { listConfigurableProviders(): Promise<ZcRemoteResult<readonly ZcProviderRow[]>> }
   readonly credentials: {
     describe(refs: readonly string[]): Promise<ZcRemoteResult<Record<string, unknown>>>
