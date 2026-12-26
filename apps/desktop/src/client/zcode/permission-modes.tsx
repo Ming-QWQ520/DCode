@@ -1,7 +1,7 @@
 /**
  * ZCode-style permission mode selector for the composer tool row. Replaces the official
  * `conversation.input.permission` occupant with a compact popover offering the four modes —
- * 计划模式 / 变更前确认 / 自主模式 / 完全访问 — with a risk-confirmation dialog before Full
+ * 计划模式 / 仅可查看 / 工作区内修改 / 完全权限 — with a risk-confirmation dialog before Full
  * access. With a live session the selection rides the official surfaces: `/permission <preset>`
  * switches the current session and 计划模式 additionally turns on ZCode's plan mode (`/plan`),
  * whose review badge occupies the composer's plan seat; the plan projection mirrors the state.
@@ -17,11 +17,11 @@ import { sessionFaces, useStoreSnapshot, zcConfigForms, zcRemote, type ZcDescrib
 /** The settings namespace the Host's permission presets live under. */
 export const PERMISSION_SETTINGS_NS = 'permission'
 
-/** The official permission preset ids, as the `/permission` command and catalog spell them. */
+/** The selector vocabulary: ZCode's plan mode plus the official permission preset ids, as the `/permission` command and catalog spell them. */
 export const MODE_PRESETS = [
-  { preset: 'read-only', command: 'read-only', label: 'zc.permission.plan', body: 'zc.permission.planBody', risky: false },
-  { preset: 'workspace-write', command: 'workspace-write', label: 'zc.permission.confirm', body: 'zc.permission.confirmBody', risky: false },
-  { preset: 'auto', command: 'auto', label: 'zc.permission.autonomous', body: 'zc.permission.autonomousBody', risky: false },
+  { preset: 'plan', command: 'read-only', label: 'zc.permission.plan', body: 'zc.permission.planBody', risky: false },
+  { preset: 'read-only', command: 'read-only', label: 'zc.permission.readOnly', body: 'zc.permission.readOnlyBody', risky: false },
+  { preset: 'workspace-write', command: 'workspace-write', label: 'zc.permission.workspaceWrite', body: 'zc.permission.workspaceWriteBody', risky: false },
   { preset: 'full-access', command: 'full-access', label: 'zc.permission.fullAccess', body: 'zc.permission.fullAccessBody', risky: true },
 ] as const
 
@@ -29,10 +29,13 @@ export const MODE_PRESETS = [
 export function modeOfPreset(preset: string | undefined): typeof MODE_PRESETS[number] | undefined {
   if (preset === undefined) return undefined
   const normalized = preset.toLowerCase()
-  if (normalized.includes('read')) return MODE_PRESETS[0]
+  if (normalized.includes('plan')) return MODE_PRESETS[0]
+  if (normalized.includes('read')) return MODE_PRESETS[1]
+  // A stored 自主模式 default from the retired selector degrades to the closest surviving
+  // preset instead of an unlabeled pill.
   if (normalized.includes('auto')) return MODE_PRESETS[2]
+  if (normalized.includes('workspace') || normalized.includes('write')) return MODE_PRESETS[2]
   if (normalized.includes('full')) return MODE_PRESETS[3]
-  if (normalized.includes('workspace') || normalized.includes('write')) return MODE_PRESETS[1]
   return undefined
 }
 
@@ -160,7 +163,7 @@ export function ZcPermissionModes({ ctx, language, locked, sessionId }: Permissi
   /** ZCode's mode change: with a session, the command path; 计划模式 rides `/plan` beside the preset. */
   const apply = async (mode: typeof MODE_PRESETS[number]): Promise<void> => {
     if (sessionId !== undefined) {
-      if (mode.preset === 'read-only') {
+      if (mode.preset === 'plan') {
         // ZCode's plan mode: turn on the official plan review flow; keep the read-only preset
         // as the fallback when the host does not compose plan mode.
         const ok = await runCommand('/plan')
@@ -173,7 +176,8 @@ export function ZcPermissionModes({ ctx, language, locked, sessionId }: Permissi
       return
     }
     if (state.status !== 'ready' || !state.writable) return
-    await applyDefault(mode.preset)
+    // 计划模式 has no Host preset, so the default for future sessions falls back to its read-only command.
+    await applyDefault(mode.command)
   }
 
   // The docked composer contains its content, so both portalled layers attach to the body.
@@ -183,7 +187,7 @@ export function ZcPermissionModes({ ctx, language, locked, sessionId }: Permissi
       if (event.target instanceof Element && !event.target.closest('.zcPopover') && !event.target.closest('.zcPill')
         && !event.target.closest('.zcConfirm')) setOpen(false)
     }
-    const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') { setConfirming(false); setOpen(false) } }
+    const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') { if (confirming) setConfirming(false); else setOpen(false) } }
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('keydown', onKey, true)
     return () => {
@@ -210,7 +214,7 @@ export function ZcPermissionModes({ ctx, language, locked, sessionId }: Permissi
       <span className="zcPillLabel">{labelMode === undefined ? zt('zc.permission.title') : zt(labelMode.label)}</span>
       <svg className="zcPillChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
-    {open && createPortal(<div className="zcPopover" role="menu" aria-label={zt('zc.permission.title')} style={{ zIndex: 90 }}
+    {open && createPortal(<div className="zcPopover" role="menu" aria-label={zt('zc.permission.title')}
       ref={popover => {
         if (popover === null || triggerRef.current === null) return
         const rect = triggerRef.current.getBoundingClientRect()

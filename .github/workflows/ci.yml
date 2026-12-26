@@ -199,7 +199,7 @@ jobs:
           restore-keys: |
             packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-
       - name: Install the packaging workspaces
-        run: yarn workspaces focus dcode-desktop dcode-community-market @dcode/shared
+        run: yarn workspaces focus dcode-desktop @dcode/shared
       - name: Save Yarn cache
         if: github.event_name != 'pull_request' && steps.yarn-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
@@ -304,7 +304,7 @@ jobs:
           restore-keys: |
             packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dcode-desktop-
       - name: Install the packaging workspaces
-        run: yarn workspaces focus dcode-desktop dcode-community-market @dcode/shared
+        run: yarn workspaces focus dcode-desktop @dcode/shared
       # The check job saves the complete Yarn cache this job restores, so this job does not save a subset.
       - run: yarn workspace dcode-desktop check:linux-package:platform
       - name: Build Linux artifacts
@@ -396,7 +396,7 @@ jobs:
         if: env.MAC_SMOKE_ARCH != 'universal'
         run: rm -rf apps/desktop/.desktop-build/runtime/x64
       - name: Install the packaging workspaces
-        run: yarn workspaces focus dcode-desktop dcode-community-market @dcode/shared
+        run: yarn workspaces focus dcode-desktop @dcode/shared
       - name: Save Yarn cache
         if: github.event_name != 'pull_request' && steps.yarn-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

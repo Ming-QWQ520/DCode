@@ -203,7 +203,7 @@ html[data-platform="linux"] [data-shortcut-modal="settings"] > div:nth-child(3){
 .zcSettingsSearchInput::placeholder{color:var(--zc-label-faint)}
 
 /* Workspace tree: the permanent left-column file explorer. */
-.zcWorkspaceTreeHost{flex:none;order:2;margin-top:auto}
+.zcWorkspaceTreeHost{flex:none;width:100%;margin-top:auto}
 .zcWorkspaceTree{border-top:1px solid var(--zc-border);background:var(--zc-card)}
 .zcWorkspaceTreeHead{display:flex;align-items:center;gap:6px;width:100%;height:34px;padding:0 10px;border:none;background:none;color:var(--zc-label);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-align:left}
 .zcWorkspaceTreeHead:hover{background:var(--zc-hover)}
@@ -220,7 +220,6 @@ html[data-platform="linux"] [data-shortcut-modal="settings"] > div:nth-child(3){
 .zcTreeGlyph{flex:none;width:12px;height:12px;border-radius:3px;border:1.5px solid var(--zc-label-faint)}
 .zcTreePending{color:var(--zc-label-faint);cursor:default;min-height:24px}
 .zcTreePending:hover{background:none}
-.zcWorkspaceTree:not([data-collapsed=true]) .zcWorkspaceTreeHead .zcTreeChevron{transform:rotate(90deg)}
 `
 
 /** Install the shared stylesheet once per document. */

@@ -79,7 +79,6 @@ it('maps only supported features and available Profiles to the shared settings A
   const view = await adapter.api.read()
   expect(view.profiles.find(item => item.name === 'broken')?.selectable).toBe(false)
   expect(view.profiles.find(item => item.name === 'desktop')?.deletable).toBe(false)
-  await expect(adapter.api.selectMarket('dsh-market')).rejects.toThrow('Plugins page')
   expect(commands).toEqual([])
   state.safeMode = true
   await adapter.refresh()

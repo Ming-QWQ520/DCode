@@ -200,7 +200,7 @@ try {
   await modePill.click()
   const modePopover = page.getByRole('menu', { name: '模式' })
   await modePopover.waitFor()
-  for (const name of ['计划模式', '变更前确认', '自主模式', '完全访问']) {
+  for (const name of ['计划模式', '仅可查看', '工作区内修改', '完全权限']) {
     assert.equal(await modePopover.getByRole('menuitemradio', { name }).count(), 1, `mode ${name} must be offered`)
   }
   await modePopover.getByRole('menuitemradio', { name: '计划模式' }).click()
@@ -219,7 +219,7 @@ try {
   await modePill.click()
   assert.equal(await modePopover.getByRole('menuitemradio', { name: '计划模式' }).getAttribute('aria-checked'), 'true')
   // A different mode leaves plan mode behind.
-  await modePopover.getByRole('menuitemradio', { name: '变更前确认' }).click()
+  await modePopover.getByRole('menuitemradio', { name: '工作区内修改' }).click()
   await planChip.waitFor({ state: 'hidden', timeout: 10_000 })
   assert.equal(await ring.count(), 1, 'the ring stays seated across mode changes')
 

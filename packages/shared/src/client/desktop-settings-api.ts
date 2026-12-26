@@ -81,7 +81,6 @@ export interface DesktopSettingsApi {
   selectProfile(name: string): Promise<DesktopRestartAcceptance>
   deleteProfile(name: string): Promise<DesktopSettingsView>
   selectAa?(enabled: boolean): Promise<DesktopRestartAcceptance>
-  selectMarket(provider: DesktopMarketProvider): Promise<DesktopRestartAcceptance>
   /** Optional native actions for individual browser login URLs. */
   openBrowser?(url: string): Promise<void>
   copyBrowser?(url: string): Promise<void>
@@ -370,9 +369,6 @@ export function createDesktopSettingsApi(
     },
     async selectAa(enabled: boolean) {
       return parseDesktopRestartAcceptance(await readResponse(await post(fetcher, AA_SELECT_PATH, { enabled })))
-    },
-    async selectMarket(provider: DesktopMarketProvider) {
-      return parseDesktopRestartAcceptance(await readResponse(await post(fetcher, MARKET_SELECT_PATH, { provider })))
     },
     async openTerminal() {
       await native('terminal', () => post(fetcher, TERMINAL_OPEN_PATH, {}))

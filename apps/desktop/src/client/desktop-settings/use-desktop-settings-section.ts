@@ -4,7 +4,6 @@ import { type FormEvent, useCallback, useEffect, useId, useRef, useState, useSyn
 import type { DesktopSettingsForm } from '@dcode/shared/client/settings-bridge.ts'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
-  DesktopMarketProvider,
   DesktopSettingsView,
 } from '@dcode/shared/client/desktop-settings-api.ts'
 import {
@@ -191,18 +190,6 @@ export function useDesktopSettingsSection({
     })
   }
 
-  const selectMarket = (provider: DesktopMarketProvider): void => {
-    void run('select-market', async () => {
-      const response = await api.selectMarket(provider)
-      setView(current => current === undefined ? current : {
-        ...current,
-        market: { requested: provider, effective: current.market.effective, legacyDefaulted: false },
-      })
-      if (response.restartRequired) requestRestart()
-      else setView(await refreshView())
-    })
-  }
-
   const openBrowser = (event: React.MouseEvent<HTMLAnchorElement>, url: string): void => {
     if (!api.openBrowser) return
     event.preventDefault()
@@ -261,7 +248,7 @@ export function useDesktopSettingsSection({
     aaStatus, restart, pendingProfileDelete, setPendingProfileDelete, confirmLan, setConfirmLan, sidebarFooterOpen,
     setSidebarFooterOpen, sidebarFooterRegionId, notificationsOpen, setNotificationsOpen, notificationsRegionId,
     load, runPreference, profileBusy, settingsWritable, notificationsWritable, browserAccess, mode,
-    networkExposure, notificationValue, createProfile, selectProfile, deleteProfile, selectAa, selectMarket,
+    networkExposure, notificationValue, createProfile, selectProfile, deleteProfile, selectAa,
     openBrowser, setMode, setMaterial, setNotification, setBrowserAccess, setNetworkExposure,
   }
 }

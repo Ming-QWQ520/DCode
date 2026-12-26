@@ -64,9 +64,12 @@ export function ensureWorkspaceTreeHost(documentRoot: Document): HTMLElement {
     container.dataset.zcWorkspaceTree = ''
   }
   const footer = documentRoot.querySelector('[data-slot="sidebar.footer.action"]')
-  const parent = footer?.parentElement ?? documentRoot.querySelector('[data-slot="sidebar"]')?.parentElement
+  // The footer slot lives inside a flex-row actions band; the tree belongs one level above
+  // it, as a full-width section of the sidebar column.
+  const actionsRow = footer?.parentElement
+  const parent = actionsRow?.parentElement ?? documentRoot.querySelector('[data-slot="sidebar"]')?.parentElement
   if (parent !== null && parent !== undefined && container.parentElement !== parent) {
-    if (footer !== null && footer.parentElement === parent) parent.insertBefore(container, footer)
+    if (actionsRow !== null && actionsRow !== undefined && actionsRow.parentElement === parent) parent.insertBefore(container, actionsRow)
     else parent.append(container)
   }
   return container
@@ -119,16 +122,18 @@ function TreeRow({ ctx, language, sessionId, depth, name, path, type, expanded, 
       <svg className="zcTreeChevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
       <span className="zcTreeName">{name}</span>
     </button>
-    {open && (children === undefined
-      ? <div className="zcTreeRow zcTreePending" style={{ paddingLeft: `${22 + depth * 14}px` }}>{zt('zc.tree.loading')}</div>
-      : children.length === 0
-        ? <div className="zcTreeRow zcTreePending" style={{ paddingLeft: `${22 + depth * 14}px` }}>{zt('zc.tree.empty')}</div>
-        : children.map(entry => {
-            const childPath = path === '' ? entry.name : `${path}/${entry.name}`
-            return <TreeRow key={childPath} ctx={ctx} language={language} sessionId={sessionId}
-              depth={depth + 1} name={entry.name} path={childPath} type={entry.type} expanded={expanded}
-              onToggle={onToggle} onOpenFile={onOpenFile} />
-          }))}
+    {open && (failed && children === undefined
+      ? <div className="zcTreeRow zcTreePending" style={{ paddingLeft: `${22 + depth * 14}px` }}>{zt('zc.tree.failed')}</div>
+      : children === undefined
+        ? <div className="zcTreeRow zcTreePending" style={{ paddingLeft: `${22 + depth * 14}px` }}>{zt('zc.tree.loading')}</div>
+        : children.length === 0
+          ? <div className="zcTreeRow zcTreePending" style={{ paddingLeft: `${22 + depth * 14}px` }}>{zt('zc.tree.empty')}</div>
+          : children.map(entry => {
+              const childPath = path === '' ? entry.name : `${path}/${entry.name}`
+              return <TreeRow key={childPath} ctx={ctx} language={language} sessionId={sessionId}
+                depth={depth + 1} name={entry.name} path={childPath} type={entry.type} expanded={expanded}
+                onToggle={onToggle} onOpenFile={onOpenFile} />
+            }))}
   </>
 }
 
@@ -219,14 +224,22 @@ export function registerWorkspaceTree(ctx: Context, language: () => string): () 
 }
 
 function WorkspaceTreeHost({ ctx, language }: TreeProps): ReactElement {
-  const [container, setContainer] = useState<HTMLElement | undefined>(undefined)
+  const containerRef = useRef<HTMLElement | undefined>(undefined)
+  const [, bump] = useState(0)
   useEffect(() => {
-    const anchor = (): void => { setContainer(ensureWorkspaceTreeHost(document)) }
+    const anchor = (): void => {
+      const next = ensureWorkspaceTreeHost(document)
+      if (containerRef.current !== next) {
+        containerRef.current = next
+        bump(value => value + 1)
+      }
+    }
     anchor()
     const observer = new MutationObserver(anchor)
     observer.observe(document.body, { childList: true, subtree: true })
     return () => { observer.disconnect() }
   }, [])
   useEffect(() => () => { document.querySelector('.zcWorkspaceTreeHost')?.remove() }, [])
+  const container = containerRef.current
   return container === undefined ? <></> : createPortal(<ZcWorkspaceTree ctx={ctx} language={language} />, container)
 }

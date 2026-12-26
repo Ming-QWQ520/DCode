@@ -125,7 +125,6 @@ export class DcodeSettingsAdapter {
     createProfile: async name => { await this.command({ type: 'create', name }); return this.readSettings() },
     deleteProfile: async name => { await this.command({ type: 'delete', name }); return this.readSettings() },
     selectProfile: async name => { await this.command({ type: 'switch', name }); return { accepted: true, restartRequired: false } },
-    selectMarket: async () => { throw new Error('Manage markets in the Plugins page') },
     openBrowser: url => this.command({ type: 'open-browser-url', url }),
     copyBrowser: url => this.command({ type: 'copy-browser-url', url }),
     openTerminal: () => this.command({ type: 'terminal' }),

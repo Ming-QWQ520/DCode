@@ -125,11 +125,14 @@ describe('context ring occupancy', () => {
 })
 
 describe('permission mode vocabulary', () => {
-  it('maps the four official presets onto ZCode modes', () => {
-    expect(modeOfPreset('read-only')).toBe(MODE_PRESETS[0])
-    expect(modeOfPreset('workspace-write')).toBe(MODE_PRESETS[1])
-    expect(modeOfPreset('auto')).toBe(MODE_PRESETS[2])
+  it('maps the plan entry and the three official presets onto ZCode modes', () => {
+    expect(MODE_PRESETS.map(mode => mode.preset)).toEqual(['plan', 'read-only', 'workspace-write', 'full-access'])
+    expect(modeOfPreset('plan')).toBe(MODE_PRESETS[0])
+    expect(modeOfPreset('read-only')).toBe(MODE_PRESETS[1])
+    expect(modeOfPreset('workspace-write')).toBe(MODE_PRESETS[2])
     expect(modeOfPreset('full-access')).toBe(MODE_PRESETS[3])
+    // A stored 自主模式 default degrades to the closest surviving preset.
+    expect(modeOfPreset('auto')).toBe(MODE_PRESETS[2])
     expect(modeOfPreset(undefined)).toBeUndefined()
     expect(modeOfPreset('custom')).toBeUndefined()
   })
