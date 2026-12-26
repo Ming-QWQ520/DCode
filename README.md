@@ -10,6 +10,9 @@
 
 <p align="center"><sub>独立的开源项目，与深度求索不存在隶属、合作、授权或背书关系。<br>中文 · <a href="README.en.md">English</a></sub></p>
 
+
+**DCode** — DeepSeek Harness packaged as a native desktop app: an Electron shell hosting the official DSH web front end and a self-hosted DSH runtime subprocess. Windows, macOS and Linux.
+
 ## 这是什么
 
 DCode 把 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的官方 Web 前端、Host
