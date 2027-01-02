@@ -100,11 +100,13 @@ jobs:
         run: corepack enable
       - name: Install the shared workspace
         run: yarn install --immutable
-      - name: Build the shared desktop assets and runtime payload
+      - name: Build the shared desktop assets
+        run: yarn workspace dcode-desktop build
+      - name: Build the runtime payload and interpreters
+        working-directory: apps/desktop
         run: |
-          yarn workspace dcode-desktop build
-          node apps/desktop/scripts/prepare-payload.ts
-          node apps/desktop/scripts/prepare-runtime.ts
+          node scripts/prepare-payload.ts
+          node scripts/prepare-runtime.ts
       - name: Stage the Tauri resources
         run: node tauri/scripts/prepare-tauri.mjs
       - name: Build the Tauri bundle
