@@ -731,30 +731,36 @@ async fn pump_response_body<S: AsyncRead + Unpin>(
     match kind {
         ResponseBody::None => Ok(()),
         ResponseBody::Length(n) => copy_exact(source, client, n).await,
-        ResponseBody::Chunked => loop {
-            let line = source.read_line().await?;
-            if line.is_empty() {
-                break;
+        ResponseBody::Chunked => {
+            loop {
+                let line = source.read_line().await?;
+                if line.is_empty() {
+                    break;
+                }
+                client.write_all(&line).await?;
+                let size = parse_chunk_size(&line)?;
+                if size == 0 {
+                    copy_trailers(source, client).await?;
+                    break;
+                }
+                copy_exact(source, client, size).await?;
+                let terminator = read_exact_bytes(source, 2).await?;
+                client.write_all(&terminator).await?;
+                client.flush().await?;
             }
-            client.write_all(&line).await?;
-            let size = parse_chunk_size(&line)?;
-            if size == 0 {
-                copy_trailers(source, client).await?;
-                break;
+            Ok(())
+        }
+        ResponseBody::UntilEof => {
+            loop {
+                let chunk = source.read_some(16 * 1024).await?;
+                if chunk.is_empty() {
+                    break;
+                }
+                client.write_all(&chunk).await?;
+                client.flush().await?;
             }
-            copy_exact(source, client, size).await?;
-            let terminator = read_exact_bytes(source, 2).await?;
-            client.write_all(&terminator).await?;
-            client.flush().await?;
-        },
-        ResponseBody::UntilEof => loop {
-            let chunk = source.read_some(16 * 1024).await?;
-            if chunk.is_empty() {
-                break;
-            }
-            client.write_all(&chunk).await?;
-            client.flush().await?;
-        },
+            Ok(())
+        }
     }
 }
 

@@ -36,7 +36,7 @@ pub struct HostOptions {
 pub struct HostHandle {
     child: AsyncMutex<Child>,
     stdin: AsyncMutex<ChildStdin>,
-    pending: Mutex<HashMap<u64, oneshot::Sender<serde_json::Value>>>,
+    pending: Arc<Mutex<HashMap<u64, oneshot::Sender<serde_json::Value>>>>,
     next_request: AtomicU64,
 }
 
