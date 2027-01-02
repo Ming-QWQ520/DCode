@@ -65,6 +65,7 @@ corepack yarn dist:linux         # Linux AppImage / deb
 | --- | --- |
 | `apps/desktop/` | Electron 壳、Host 引导、preload、渲染端源码（原生页面与官方前端能力注入）、打包与发布测试；主窗口由 `dcode://app/` 提供官方前端 |
 | `apps/dsh-cli/` | 原生 `dcode` 命令行入口 |
+| `tauri/` | Tauri 2 桌面壳（Rust 核心、并发 loopback 网关、多对话无死锁，见 [tauri/README.md](tauri/README.md)） |
 | `packages/shared/` | 共享桌面模块（原生页面、设置界面、恢复文案） |
 | `packages/ipc-carrier/` | 主进程、preload 与壳页面共用的 IPC 通道常量 |
 | `packages/acp-bridge/` | ACP 桥接脚手架（暂无运行时实现） |

@@ -1,0 +1,14 @@
+{
+  "name": "dcode-tauri",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DCode desktop shell rebuilt on Tauri 2 (Rust core, multi-conversation gateway, native webview)",
+  "license": "MIT",
+  "scripts": {
+    "stage": "node scripts/prepare-tauri.mjs",
+    "check": "node scripts/prepare-tauri.mjs --check",
+    "tauri": "tauri",
+    "build": "node scripts/prepare-tauri.mjs && tauri build",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --release"
+  }
+}

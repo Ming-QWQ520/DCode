@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities the DCode shell windows and the loopback application window need.",
+  "windows": ["main", "shell", "platform"],
+  "webviews": ["main", "shell", "platform"],
+  "remote": {
+    "urls": ["http://127.0.0.1:*/*"]
+  },
+  "permissions": ["core:default"]
+}

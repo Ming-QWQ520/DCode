@@ -72,6 +72,7 @@ corepack yarn dist:linux         # Linux AppImage / deb
 | --- | --- |
 | `apps/desktop/` | Electron shell, Host bootstrap, preloads, renderer sources (native pages and official-frontend capability injection), packaging, release tests; serves the main window from `dcode://app/` |
 | `apps/dsh-cli/` | The native `dcode` command-line entry |
+| `tauri/` | Tauri 2 desktop shell (Rust core, concurrent loopback gateway, multi-conversation without deadlock; see [tauri/README.md](tauri/README.md)) |
 | `packages/shared/` | Shared desktop modules (native pages, settings surface, recovery copy) |
 | `packages/ipc-carrier/` | IPC channel constants shared by main, preloads and shell pages |
 | `packages/acp-bridge/` | ACP bridging scaffold (no runtime yet) |
