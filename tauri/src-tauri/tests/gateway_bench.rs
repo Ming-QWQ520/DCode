@@ -1,9 +1,11 @@
 //! Multi-conversation concurrency benchmark.
 //!
 //! Measures one conversation's end-to-end streaming latency sequentially, then runs `N`
-//! conversations concurrently through the same gateway. The serial estimate is
-//! `N * median(single)`; the speedup is `serial estimate / concurrent elapsed`. The gateway must
-//! keep at least a 100× concurrency gain over a serialized baseline.
+//! conversations concurrently through the same gateway. A conversation streams 40 deltas over two
+//! seconds of modelled model latency, the way an LLM turn waits on the network rather than on shell
+//! CPU. The serial estimate is `N * median(single)`; the speedup is
+//! `serial estimate / concurrent elapsed`. The gateway must keep at least a 100× concurrency gain
+//! over a serialized baseline.
 
 mod common;
 
@@ -17,7 +19,7 @@ use common::{fetch_stream, start_mock_host};
 
 const CONVERSATIONS: usize = 256;
 const CHUNKS: usize = 40;
-const CHUNK_DELAY_MS: u64 = 5;
+const CHUNK_DELAY_MS: u64 = 50;
 const TARGET_SPEEDUP: f64 = 100.0;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

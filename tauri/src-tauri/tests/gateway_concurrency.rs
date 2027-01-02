@@ -78,7 +78,7 @@ async fn cancelling_one_conversation_releases_it_without_blocking_others() {
     let gateway = start_gateway().await;
     let addr = gateway.addr;
 
-    let (mut first, mut first_pending) = open_tunnel(addr).await.expect("first tunnel");
+    let (mut first, first_pending) = open_tunnel(addr).await.expect("first tunnel");
     let (mut second, mut second_pending) = open_tunnel(addr).await.expect("second tunnel");
 
     // Wait for both tunnels to be registered.
